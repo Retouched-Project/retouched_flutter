@@ -20,6 +20,22 @@ extension GameClientConnection on GameClient {
         timeout: timeout,
       );
       _socket!.setOption(SocketOption.tcpNoDelay, true);
+
+      await _initIdentity();
+      final localHost = await _determineLocalHost();
+      _engine = _lib.createEngine(
+        _deviceId!,
+        _deviceName!,
+        _deviceType,
+        localHost,
+        udpPort,
+        clientPort,
+      );
+      _assembler = _lib.createSchemeAssembler();
+      _applySessionInputs(0);
+
+      // Only now, so nothing the server says arrives before there is an
+      // engine to hear it.
       _sub = _socket!.listen(
         _onData,
         onError: (e) {
@@ -29,22 +45,6 @@ extension GameClientConnection on GameClient {
         },
         onDone: _onDone,
       );
-
-      _engine = _lib.createEngine();
-      _assembler = _lib.createSchemeAssembler();
-      await _initIdentity();
-
-      final localHost = await _determineLocalHost();
-      _lib.initLocalDevice(
-        _engine!,
-        _deviceId!,
-        _deviceName!,
-        _deviceType,
-        localHost,
-        udpPort,
-        clientPort,
-      );
-      _applySessionInputs(0);
 
       _lib.peerReachable(
         _engine!,
@@ -76,7 +76,6 @@ extension GameClientConnection on GameClient {
     if (_engine == null) return;
     _lib.configure(
       _engine!,
-      endpoint: EndpointMode.Controller,
       gyroscope: (capabilities & 1) != 0,
       orientation: (capabilities & 2) != 0,
       screenWidth: _screenWidth,

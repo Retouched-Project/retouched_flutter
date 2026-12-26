@@ -90,20 +90,14 @@ external bool bm_generate_app_id(
   ffi.Pointer<ffi.UintPtr> out_len,
 );
 
-@ffi.Native<ffi.Pointer<Engine> Function()>()
-external ffi.Pointer<Engine> bm_engine_new();
-
-@ffi.Native<ffi.Void Function(ffi.Pointer<Engine>)>()
-external void bm_engine_free(ffi.Pointer<Engine> ptr_engine);
-
-@ffi.Native<
-  ffi.Bool Function(ffi.Pointer<Engine>, ffi.Pointer<ffi.Uint8>, ffi.UintPtr)
->()
-external bool bm_engine_init_local_device(
-  ffi.Pointer<Engine> ptr_engine,
+@ffi.Native<ffi.Pointer<Engine> Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr)>()
+external ffi.Pointer<Engine> bm_engine_new(
   ffi.Pointer<ffi.Uint8> mp_ptr,
   int mp_len,
 );
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<Engine>)>()
+external void bm_engine_free(ffi.Pointer<Engine> ptr_engine);
 
 @ffi.Native<
   ffi.Bool Function(
@@ -559,20 +553,6 @@ enum PacketType {
     4 => Analysis,
     5 => KeepAlive,
     _ => throw ArgumentError('Unknown value for PacketType: $value'),
-  };
-}
-
-enum EndpointMode {
-  Game(1),
-  Controller(2);
-
-  final int value;
-  const EndpointMode(this.value);
-
-  static EndpointMode fromValue(int value) => switch (value) {
-    1 => Game,
-    2 => Controller,
-    _ => throw ArgumentError('Unknown value for EndpointMode: $value'),
   };
 }
 

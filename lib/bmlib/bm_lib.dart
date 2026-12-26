@@ -9,7 +9,7 @@ import 'package:msgpack_dart/msgpack_dart.dart' as mp;
 import 'bm_log.dart';
 import 'bronze_monkey.g.dart' as bm;
 import 'bronze_monkey.g.dart'
-    show DeviceType, EndpointMode, Engine, LinkRole, LogLevel, VersionCheck;
+    show DeviceType, Engine, LinkRole, LogLevel, VersionCheck;
 import 'models.dart';
 
 export 'bronze_monkey.g.dart'
@@ -18,7 +18,6 @@ export 'bronze_monkey.g.dart'
         ChannelType,
         ControlMode,
         DeviceType,
-        EndpointMode,
         Engine,
         LinkRole,
         LogLevel,
@@ -34,7 +33,34 @@ class BmLib {
 
   static final BmLib instance = BmLib._();
 
-  ffi.Pointer<Engine> createEngine() => bm.bm_engine_new();
+  /// The engine for this device. The device's type decides what the engine
+  /// does, so a device whose type is [DeviceType.Any] is refused.
+  ffi.Pointer<Engine> createEngine(
+    String deviceId,
+    String deviceName,
+    DeviceType deviceType,
+    String address,
+    int unreliablePort,
+    int reliablePort,
+  ) {
+    final core = mp.serialize(
+      _deviceCoreWire(
+        deviceId,
+        deviceName,
+        deviceType,
+        address,
+        unreliablePort,
+        reliablePort,
+      ),
+    );
+    ffi.Pointer<Engine> engine = ffi.nullptr;
+    _callIn(core, (ptr, len) {
+      engine = bm.bm_engine_new(ptr, len);
+      return engine != ffi.nullptr;
+    });
+    if (engine == ffi.nullptr) throw BmError(_takeLastError());
+    return engine;
+  }
 
   void freeEngine(ffi.Pointer<Engine> engine) => bm.bm_engine_free(engine);
 
@@ -169,32 +195,6 @@ class BmLib {
     return ok;
   }
 
-  void initLocalDevice(
-    ffi.Pointer<Engine> engine,
-    String deviceId,
-    String deviceName,
-    DeviceType deviceType,
-    String address,
-    int unreliablePort,
-    int reliablePort,
-  ) {
-    final core = mp.serialize(
-      _deviceCoreWire(
-        deviceId,
-        deviceName,
-        deviceType,
-        address,
-        unreliablePort,
-        reliablePort,
-      ),
-    );
-    final ok = _callIn(
-      core,
-      (ptr, len) => bm.bm_engine_init_local_device(engine, ptr, len),
-    );
-    if (!ok) throw BmError(_takeLastError());
-  }
-
   BmProcessOutput peerReachable(
     ffi.Pointer<Engine> engine,
     String deviceId,
@@ -224,7 +224,6 @@ class BmLib {
   void configure(
     ffi.Pointer<Engine> engine, {
     bool server = false,
-    EndpointMode? endpoint,
     bool opensSessions = true,
     bool gyroscope = false,
     bool orientation = false,
@@ -236,7 +235,6 @@ class BmLib {
     final ok = _callIn(
       mp.serialize({
         'server': server,
-        'endpoint': endpoint?.value,
         'opens_sessions': opensSessions,
         'gyroscope': gyroscope,
         'orientation': orientation,
