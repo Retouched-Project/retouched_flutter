@@ -267,18 +267,42 @@ extension GameClientConnection on GameClient {
     for (final frame in frames) {
       final outcome = _registryHandshaker.onMessage(frame);
       if (outcome.passthrough) {
-        _handleOutput(
-          _lib.processIncoming(
-            _engine!,
-            frame,
-            source: _socket?.remoteAddress.address,
-            nowMs: DateTime.now().millisecondsSinceEpoch,
-          ),
-        );
+        _receive(frame, source: _socket?.remoteAddress.address);
         continue;
       }
       _answerHandshake(outcome, _socket, 'Registry');
     }
+  }
+
+  void _receive(Uint8List message, {String? source, bool datagram = false}) {
+    final engine = _engine;
+    if (engine == null) return;
+    try {
+      _handleOutput(
+        _lib.processIncoming(
+          engine,
+          message,
+          source: source,
+          datagram: datagram,
+          nowMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+    } on BmError catch (e) {
+      if (e.code != ErrorCode.Panicked) rethrow;
+      _abandonEngine(e);
+    }
+  }
+
+  void _abandonEngine(BmError reason) {
+    _log.severe('Abort mission! The BMEngine was lost: $reason');
+    _lib.freeEngine(_engine!);
+    _engine = null;
+    _assembler?.dispose();
+    _assembler = null;
+    unawaited(_teardownGame());
+    unawaited(_sub?.cancel());
+    _socket?.destroy();
+    _onDone();
   }
 
   /// A responder answers the version exchange and never opens it.
@@ -297,15 +321,7 @@ extension GameClientConnection on GameClient {
     final dg = _udpSocket?.receive();
     if (dg == null) return;
     // A datagram is already one whole message, so it needs no framer.
-    _handleOutput(
-      _lib.processIncoming(
-        _engine!,
-        dg.data,
-        source: dg.address.address,
-        datagram: true,
-        nowMs: DateTime.now().millisecondsSinceEpoch,
-      ),
-    );
+    _receive(dg.data, source: dg.address.address, datagram: true);
   }
 
   void _onGameData(List<int> data) {
@@ -322,14 +338,7 @@ extension GameClientConnection on GameClient {
     for (final frame in frames) {
       final outcome = _gameHandshaker.onMessage(frame);
       if (outcome.passthrough) {
-        _handleOutput(
-          _lib.processIncoming(
-            _engine!,
-            frame,
-            source: _gameSocket?.remoteAddress.address,
-            nowMs: DateTime.now().millisecondsSinceEpoch,
-          ),
-        );
+        _receive(frame, source: _gameSocket?.remoteAddress.address);
         continue;
       }
       _answerHandshake(outcome, _gameSocket, 'Game');
