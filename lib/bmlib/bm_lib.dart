@@ -9,7 +9,7 @@ import 'package:msgpack_dart/msgpack_dart.dart' as mp;
 import 'bm_log.dart';
 import 'bronze_monkey.g.dart' as bm;
 import 'bronze_monkey.g.dart'
-    show DeviceType, Engine, LinkRole, LogLevel, VersionCheck;
+    show DeviceType, Engine, ErrorCode, LinkRole, LogLevel, VersionCheck;
 import 'models.dart';
 
 export 'bronze_monkey.g.dart'
@@ -19,6 +19,7 @@ export 'bronze_monkey.g.dart'
         ControlMode,
         DeviceType,
         Engine,
+        ErrorCode,
         LinkRole,
         LogLevel,
         PacketType,
@@ -58,29 +59,27 @@ class BmLib {
       engine = bm.bm_engine_new(ptr, len);
       return engine != ffi.nullptr;
     });
-    if (engine == ffi.nullptr) throw BmError(_takeLastError());
-    return engine;
+    return _made(engine);
   }
 
   void freeEngine(ffi.Pointer<Engine> engine) => bm.bm_engine_free(engine);
 
   BmSchemeAssembler createSchemeAssembler() =>
-      BmSchemeAssembler._(bm.bm_scheme_assembler_new());
+      BmSchemeAssembler._(this, _made(bm.bm_scheme_assembler_new()));
 
   /// Tracks the version exchange for one connection. A controller waits for
   /// the other side and answers, so [LinkRole.Responder] should be used.
-  BmHandshaker createHandshaker(LinkRole role) {
-    final handshaker = bm.bm_handshaker_new(role.value);
-    if (handshaker == ffi.nullptr) throw BmError(_takeLastError());
-    return BmHandshaker._(this, handshaker);
-  }
+  BmHandshaker createHandshaker(LinkRole role) =>
+      BmHandshaker._(this, _made(bm.bm_handshaker_new(role.value)));
 
   /// Rejects messages longer than [maxLen], or the library ceiling by default.
-  BmFramer createFramer({int? maxLen}) =>
-      BmFramer._(this, bm.bm_framer_new(maxLen ?? bm.bm_max_message_len()));
+  BmFramer createFramer({int? maxLen}) => BmFramer._(
+    this,
+    _made(bm.bm_framer_new(maxLen ?? bm.bm_max_message_len())),
+  );
 
   BmPolicySniffer createPolicySniffer() =>
-      BmPolicySniffer._(this, bm.bm_policy_sniffer_new());
+      BmPolicySniffer._(this, _made(bm.bm_policy_sniffer_new()));
 
   late final Uint8List policyResponse = _readOutOnly(bm.bm_policy_response);
 
@@ -143,7 +142,7 @@ class BmLib {
   }
 
   /// Null means the call itself was refused; the library said why and
-  /// [_takeLastError] has it. Empty bytes are a successful call with nothing
+  /// [_lastError] has it. Empty bytes are a successful call with nothing
   /// to say, which some calls legitimately have.
   Uint8List? _callOut(
     Uint8List input,
@@ -170,17 +169,18 @@ class BmLib {
   }
 
   Uint8List _checked(Uint8List? out) {
-    if (out == null) throw BmError(_takeLastError());
+    if (out == null) throw _lastError();
     return out;
   }
 
-  String _takeLastError() {
-    final buf = calloc<ffi.Char>(512);
-    final n = bm.bm_get_last_error(buf, 512);
-    final message = n > 0 ? buf.cast<Utf8>().toDartString() : '';
-    calloc.free(buf);
-    return message.isEmpty ? 'no further detail' : message;
-  }
+  ffi.Pointer<T> _made<T extends ffi.NativeType>(ffi.Pointer<T> handle) =>
+      handle == ffi.nullptr ? throw _lastError() : handle;
+
+  /// Why the call before this one was refused. The next call forgets it.
+  BmError _lastError() => BmError(
+    ErrorCode.fromValue(bm.bm_last_error_code()),
+    utf8.decode(_readOutOnly(bm.bm_last_error_message)),
+  );
 
   bool _callIn(
     Uint8List input,
@@ -245,7 +245,7 @@ class BmLib {
       }),
       (ptr, len) => bm.bm_engine_configure(engine, ptr, len),
     );
-    if (!ok) throw BmError(_takeLastError());
+    if (!ok) throw _lastError();
   }
 
   Map<String, dynamic> _deviceCoreWire(
@@ -319,7 +319,7 @@ class BmLib {
     final out = _readOut(ok, outPtr, outLen);
     calloc.free(outPtr);
     calloc.free(outLen);
-    if (!ok) throw BmError(_takeLastError());
+    if (!ok) throw _lastError();
     return _decodeProcessOutput(out);
   }
 
@@ -572,7 +572,7 @@ class BmLib {
 }
 
 class BmSchemeOffer {
-  /// 2 = updated, 1 = consumed, 0 = not a scheme set, -1 = error.
+  /// 2 = updated, 1 = consumed, 0 = not a scheme set.
   final int kind;
   final Uint8List? scheme;
   final bool initial;
@@ -603,20 +603,13 @@ class HandshakeOutcome {
   bool get compatible => check == VersionCheck.Compatible;
 }
 
-/// The library refused a call, and this is what it said.
+/// The library refused a call: [code] for the app to act on, [message] to read.
 class BmError implements Exception {
+  final ErrorCode code;
   final String message;
-  const BmError(this.message);
+  const BmError(this.code, this.message);
   @override
-  String toString() => 'BmError: $message';
-}
-
-/// Raised when a stream can no longer be split into messages.
-class BmFramingException implements Exception {
-  final String message;
-  const BmFramingException(this.message);
-  @override
-  String toString() => 'BmFramingException: $message';
+  String toString() => 'BmError ${code.name}: $message';
 }
 
 /// Tracks the version exchange for one connection.
@@ -635,6 +628,7 @@ class BmHandshaker {
     final bytes = _lib._readOut(ok, outPtr, outLen);
     calloc.free(outPtr);
     calloc.free(outLen);
+    if (!ok) throw _lib._lastError();
     return bytes.isEmpty ? null : bytes;
   }
 
@@ -745,18 +739,17 @@ class BmFramer {
   BmFramer._(this._lib, this._ptr);
 
   /// Adds bytes and returns every message they completed, which is often none
-  /// while one is still arriving. Throws [BmFramingException] when the stream
+  /// while one is still arriving. Throws a [BmError] when the stream
   /// is out of step, since there is no way to find the next boundary again.
   List<Uint8List> feed(List<int> data) {
     if (_ptr == ffi.nullptr) return const [];
     final bytes = data is Uint8List ? data : Uint8List.fromList(data);
-    final out = _lib._callOut(
-      bytes,
-      (ptr, len, op, ol) => bm.bm_framer_feed(_ptr, ptr, len, op, ol),
+    final out = _lib._checked(
+      _lib._callOut(
+        bytes,
+        (ptr, len, op, ol) => bm.bm_framer_feed(_ptr, ptr, len, op, ol),
+      ),
     );
-    if (out == null) {
-      throw BmFramingException(_lib._takeLastError());
-    }
     final decoded = mp.deserialize(out) as List;
     return decoded.map((m) => Uint8List.fromList(List<int>.from(m))).toList();
   }
@@ -775,9 +768,10 @@ class BmFramer {
 }
 
 class BmSchemeAssembler {
+  final BmLib _lib;
   ffi.Pointer<bm.SchemeAssembler> _ptr;
 
-  BmSchemeAssembler._(this._ptr);
+  BmSchemeAssembler._(this._lib, this._ptr);
 
   BmSchemeOffer offer(String setId, Uint8List blob) {
     final setIdBytes = utf8.encode(setId);
@@ -821,6 +815,7 @@ class BmSchemeAssembler {
     calloc.free(outScheme);
     calloc.free(outLen);
     calloc.free(outInitial);
+    if (kind < 0) throw _lib._lastError();
     return BmSchemeOffer(kind, scheme, initial);
   }
 
@@ -835,6 +830,8 @@ class BmSchemeAssembler {
     }
     calloc.free(outPtr);
     calloc.free(outLen);
+    // Having no scheme yet is a plain no, with no error behind it.
+    if (!ok && bm.bm_last_error_code() != 0) throw _lib._lastError();
     return result;
   }
 

@@ -259,7 +259,7 @@ extension GameClientConnection on GameClient {
     final List<Uint8List> frames;
     try {
       frames = _registryFramer.feed(data);
-    } on BmFramingException catch (e) {
+    } on BmError catch (e) {
       _log.severe('Registry stream out of step: $e');
       _onDone();
       return;
@@ -314,7 +314,7 @@ extension GameClientConnection on GameClient {
     final List<Uint8List> frames;
     try {
       frames = _gameFramer.feed(payload);
-    } on BmFramingException catch (e) {
+    } on BmError catch (e) {
       _log.severe('Game stream out of step: $e');
       _onGameDone();
       return;

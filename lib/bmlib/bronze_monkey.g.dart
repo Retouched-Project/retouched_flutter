@@ -8,12 +8,6 @@ library;
 
 import 'dart:ffi' as ffi;
 
-@ffi.Native<ffi.Bool Function()>()
-external bool bm_library_init();
-
-@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.UintPtr)>()
-external int bm_get_last_error(ffi.Pointer<ffi.Char> buf, int len);
-
 @ffi.Native<
   ffi.UintPtr Function(
     ffi.Uint8,
@@ -53,6 +47,20 @@ external int bm_registry_name_len(int id);
   ffi.UintPtr Function(ffi.Uint32, ffi.Pointer<ffi.Char>, ffi.UintPtr)
 >()
 external int bm_registry_name(int id, ffi.Pointer<ffi.Char> out, int out_len);
+
+@ffi.Native<ffi.Int32 Function()>()
+external int bm_last_error_code();
+
+@ffi.Native<
+  ffi.Bool Function(
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.UintPtr>,
+  )
+>()
+external bool bm_last_error_message(
+  ffi.Pointer<ffi.Pointer<ffi.Uint8>> out_ptr,
+  ffi.Pointer<ffi.UintPtr> out_len,
+);
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr)>()
 external void bm_buffer_free(ffi.Pointer<ffi.Uint8> ptr, int len);
@@ -722,6 +730,44 @@ enum VersionCheck {
     1 => LocalTooOld,
     2 => RemoteTooOld,
     _ => throw ArgumentError('Unknown value for VersionCheck: $value'),
+  };
+}
+
+enum ErrorCode {
+  InvalidArgument(1),
+  InvalidPayload(2),
+  DeviceIdRequired(3),
+  DeviceTypeRequired(4),
+  ScreenRequired(5),
+  ChunkSize(6),
+  EmptyTarget(7),
+  UnknownDevice(8),
+  NotRegistered(9),
+  Encode(10),
+  BadScheme(11),
+  BadMessage(12),
+  MessageTooLong(13),
+  Panicked(14);
+
+  final int value;
+  const ErrorCode(this.value);
+
+  static ErrorCode fromValue(int value) => switch (value) {
+    1 => InvalidArgument,
+    2 => InvalidPayload,
+    3 => DeviceIdRequired,
+    4 => DeviceTypeRequired,
+    5 => ScreenRequired,
+    6 => ChunkSize,
+    7 => EmptyTarget,
+    8 => UnknownDevice,
+    9 => NotRegistered,
+    10 => Encode,
+    11 => BadScheme,
+    12 => BadMessage,
+    13 => MessageTooLong,
+    14 => Panicked,
+    _ => throw ArgumentError('Unknown value for ErrorCode: $value'),
   };
 }
 
