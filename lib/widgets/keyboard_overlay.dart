@@ -3,6 +3,9 @@
 
 import 'package:flutter/material.dart';
 
+bool _isHighHalf(int unit) => unit & 0xFC00 == 0xD800;
+bool _isLowHalf(int unit) => unit & 0xFC00 == 0xDC00;
+
 class KeyboardOverlay extends StatefulWidget {
   const KeyboardOverlay({
     super.key,
@@ -39,20 +42,24 @@ class _KeyboardOverlayState extends State<KeyboardOverlay> {
 
   void _onChanged(String next) {
     final p = _prev;
-    // Diff against the previous value: longest common prefix and suffix, then
-    // the middle is what changed.
-    final max = p.length < next.length ? p.length : next.length;
-    var pre = 0;
-    while (pre < max && p.codeUnitAt(pre) == next.codeUnitAt(pre)) {
-      pre++;
-    }
+    // A change ends at the cursor, so only the text after it is untouched. Retouched untouched!
+    final cursor = _controller.selection.end;
+    final after = cursor < 0 ? 0 : next.length - cursor;
     var suf = 0;
-    while (suf < p.length - pre &&
-        suf < next.length - pre &&
+    while (suf < after &&
+        suf < p.length &&
         p.codeUnitAt(p.length - 1 - suf) ==
             next.codeUnitAt(next.length - 1 - suf)) {
       suf++;
     }
+    // Similar emoji share half their code units, and half an emoji is no text.
+    if (suf > 0 && _isLowHalf(p.codeUnitAt(p.length - suf))) suf--;
+    final max = (p.length < next.length ? p.length : next.length) - suf;
+    var pre = 0;
+    while (pre < max && p.codeUnitAt(pre) == next.codeUnitAt(pre)) {
+      pre++;
+    }
+    if (pre > 0 && _isHighHalf(p.codeUnitAt(pre - 1))) pre--;
     final removed = p.length - pre - suf;
     final inserted = next.substring(pre, next.length - suf);
     for (var i = 0; i < removed; i++) {
@@ -91,8 +98,9 @@ class _KeyboardOverlayState extends State<KeyboardOverlay> {
             onChanged: _onChanged,
             onSubmitted: _onSubmitted,
             textInputAction: TextInputAction.send,
+            // With enableSuggestions off, Android keyboards hide their emoji.
+            // Who can live without being able to type a moai?
             autocorrect: false,
-            enableSuggestions: false,
             textCapitalization: TextCapitalization.none,
             style: const TextStyle(color: Color(0xFFCDD6F4), fontSize: 24),
             cursorColor: const Color(0xFFCDD6F4),
