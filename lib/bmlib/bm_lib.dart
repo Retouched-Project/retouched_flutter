@@ -6,28 +6,12 @@ import 'dart:ffi' as ffi;
 import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:msgpack_dart/msgpack_dart.dart' as mp;
-import 'bm_log.dart';
 import 'bronze_monkey.g.dart' as bm;
-import 'bronze_monkey.g.dart'
-    show DeviceType, Engine, ErrorCode, LinkRole, LogLevel, VersionCheck;
-import 'models.dart';
+import 'bronze_monkey.g.dart' show Engine;
+import 'bronze_monkey_types.g.dart';
 
-export 'bronze_monkey.g.dart'
-    show
-        BMReliability,
-        ChannelType,
-        ControlMode,
-        DeviceType,
-        Engine,
-        ErrorCode,
-        LinkRole,
-        LogLevel,
-        PacketType,
-        Sensor,
-        TouchPhase,
-        TouchState,
-        VersionCheck;
-export 'models.dart';
+export 'bronze_monkey.g.dart' show Engine;
+export 'bronze_monkey_types.g.dart';
 
 class BmLib {
   BmLib._();
@@ -36,26 +20,9 @@ class BmLib {
 
   /// The engine for this device. The device's type decides what the engine
   /// does, so a device whose type is [DeviceType.Any] is refused.
-  ffi.Pointer<Engine> createEngine(
-    String deviceId,
-    String deviceName,
-    DeviceType deviceType,
-    String address,
-    int unreliablePort,
-    int reliablePort,
-  ) {
-    final core = mp.serialize(
-      _deviceCoreWire(
-        deviceId,
-        deviceName,
-        deviceType,
-        address,
-        unreliablePort,
-        reliablePort,
-      ),
-    );
+  ffi.Pointer<Engine> createEngine(DeviceCore device) {
     ffi.Pointer<Engine> engine = ffi.nullptr;
-    _callIn(core, (ptr, len) {
+    _callIn(mp.serialize(device.toMap()), (ptr, len) {
       engine = bm.bm_engine_new(ptr, len);
       return engine != ffi.nullptr;
     });
@@ -96,14 +63,10 @@ class BmLib {
 
   bool setLogLevel(LogLevel level) => bm.bm_log_set_level(level.value);
 
-  BmLogDrain takeLogs() {
-    final outPtr = calloc<ffi.Pointer<ffi.Uint8>>();
-    final outLen = calloc<ffi.UintPtr>();
-    final ok = bm.bm_log_take(outPtr, outLen);
-    final bytes = _readOut(ok, outPtr, outLen);
-    calloc.free(outPtr);
-    calloc.free(outLen);
-    return BmLogDrain.fromBytes(bytes);
+  LogDrain takeLogs() {
+    final bytes = _readOutOnly(bm.bm_log_take);
+    if (bytes.isEmpty) return const LogDrain(records: [], dropped: 0);
+    return LogDrain.fromMap(mp.deserialize(bytes) as Map);
   }
 
   String generateDeviceId() => _readIdString(bm.bm_generate_device_id);
@@ -195,76 +158,18 @@ class BmLib {
     return ok;
   }
 
-  BmProcessOutput peerReachable(
-    ffi.Pointer<Engine> engine,
-    String deviceId,
-    String deviceName,
-    DeviceType deviceType,
-    String address,
-    int unreliablePort,
-    int reliablePort, {
-    int? nowMs,
-  }) => emit(engine, {
-    'type': 'PeerReachable',
-    'device': _deviceCoreWire(
-      deviceId,
-      deviceName,
-      deviceType,
-      address,
-      unreliablePort,
-      reliablePort,
-    ),
-  }, nowMs: nowMs);
-
   /// Everything the engine is told about itself. Pass the whole of it whenever
   /// any of it changes; the engine holds nothing over from a previous call.
   ///
   /// A controller that opens its own sessions needs a screen, since it asks a
   /// game for a scheme to fit it.
-  void configure(
-    ffi.Pointer<Engine> engine, {
-    bool server = false,
-    bool opensSessions = true,
-    bool gyroscope = false,
-    bool orientation = false,
-    int screenWidth = 0,
-    int screenHeight = 0,
-    bool approvesRegistrations = true,
-    bool datagrams = false,
-  }) {
+  void configure(ffi.Pointer<Engine> engine, EngineConfig config) {
     final ok = _callIn(
-      mp.serialize({
-        'server': server,
-        'opens_sessions': opensSessions,
-        'gyroscope': gyroscope,
-        'orientation': orientation,
-        'screen_width': screenWidth,
-        'screen_height': screenHeight,
-        'approves_registrations': approvesRegistrations,
-        'datagrams': datagrams,
-      }),
+      mp.serialize(config.toMap()),
       (ptr, len) => bm.bm_engine_configure(engine, ptr, len),
     );
     if (!ok) throw _lastError();
   }
-
-  Map<String, dynamic> _deviceCoreWire(
-    String id,
-    String name,
-    DeviceType type,
-    String addr,
-    int uport,
-    int rport,
-  ) => {
-    'device_id': id,
-    'device_name': name,
-    'device_type': type.value,
-    'address': {
-      'address': addr,
-      'unreliable_port': uport,
-      'reliable_port': rport,
-    },
-  };
 
   Uint8List handshakeBytes() {
     final out = calloc<ffi.Uint8>(12);
@@ -274,26 +179,16 @@ class BmLib {
     return bytes;
   }
 
-  /// [source] is where the transport says the bytes came from. A transport
-  /// that carries no addressing leaves it null and the engine invents none.
-  BmProcessOutput processIncoming(
+  /// [arrival] is what the transport knows about the bytes. One that carries no
+  /// addressing leaves the source out and the engine invents none.
+  ProcessOutput processIncoming(
     ffi.Pointer<Engine> engine,
-    Uint8List data, {
-    String? source,
-    bool datagram = false,
-    int? nowMs,
-  }) {
-    final arrival = source == null && nowMs == null
-        ? Uint8List(0)
-        : mp.serialize({
-            'source': source,
-            'datagram': datagram,
-            'now_ms': nowMs,
-          });
-    final arrivalPtr = calloc<ffi.Uint8>(arrival.isEmpty ? 1 : arrival.length);
-    if (arrival.isNotEmpty) {
-      arrivalPtr.asTypedList(arrival.length).setAll(0, arrival);
-    }
+    Uint8List data, [
+    Arrival arrival = const Arrival(),
+  ]) {
+    final packed = mp.serialize(arrival.toMap());
+    final arrivalPtr = calloc<ffi.Uint8>(packed.length);
+    arrivalPtr.asTypedList(packed.length).setAll(0, packed);
     final out = _callOut(
       data,
       (ptr, len, op, ol) => bm.bm_engine_process_incoming(
@@ -301,18 +196,18 @@ class BmLib {
         ptr,
         len,
         arrivalPtr,
-        arrival.length,
+        packed.length,
         op,
         ol,
       ),
     );
     calloc.free(arrivalPtr);
-    return _decodeProcessOutput(_checked(out));
+    return _processOutput(_checked(out));
   }
 
   /// Tells the engine what time it is, in milliseconds on any monotonic
   /// clock. Anything due fires, and the output names the next wanted moment.
-  BmProcessOutput handleTime(ffi.Pointer<Engine> engine, int nowMs) {
+  ProcessOutput handleTime(ffi.Pointer<Engine> engine, int nowMs) {
     final outPtr = calloc<ffi.Pointer<ffi.Uint8>>();
     final outLen = calloc<ffi.UintPtr>();
     final ok = bm.bm_engine_handle_time(engine, nowMs, outPtr, outLen);
@@ -320,7 +215,7 @@ class BmLib {
     calloc.free(outPtr);
     calloc.free(outLen);
     if (!ok) throw _lastError();
-    return _decodeProcessOutput(out);
+    return _processOutput(out);
   }
 
   /// Throws [BmError] when the command itself was wrong. A send to a peer
@@ -329,13 +224,13 @@ class BmLib {
   /// [nowMs] is a reading of any monotonic clock. Passing one lets the engine
   /// hold a paced command back until its turn; passing none never holds
   /// anything back.
-  BmProcessOutput emit(
+  ProcessOutput emit(
     ffi.Pointer<Engine> engine,
-    Map<String, dynamic> command, {
+    Command command, {
     int? nowMs,
   }) {
     final out = _callOut(
-      mp.serialize(command),
+      mp.serialize(command.toMap()),
       (ptr, len, op, ol) => bm.bm_engine_emit(
         engine,
         ptr,
@@ -346,261 +241,11 @@ class BmLib {
         ol,
       ),
     );
-    return _decodeProcessOutput(_checked(out));
+    return _processOutput(_checked(out));
   }
 
-  BmProcessOutput _decodeProcessOutput(Uint8List bytes) {
-    if (bytes.isEmpty) return const BmProcessOutput([], []);
-    final decoded = mp.deserialize(bytes);
-    if (decoded is! Map) return const BmProcessOutput([], []);
-    final events = ((decoded['events'] as List?) ?? const []).map((e) {
-      final m = e as Map;
-      return BmEvent((m['type'] as String?) ?? '', m);
-    }).toList();
-    final outgoings = ((decoded['outgoings'] as List?) ?? const [])
-        .map((e) => BmOutgoing.fromWire(e as Map))
-        .toList();
-    return BmProcessOutput(
-      events,
-      outgoings,
-      decoded['next_time_ms'] as int?,
-      decoded['next_send_ms'] as int?,
-    );
-  }
-
-  List<BmOutgoing> makeRegistryRegister(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    BmRegistryInfo info,
-    String? domain,
-  ) => emit(engine, {
-    'type': 'Register',
-    'target': targetId,
-    'info': info.toWire(),
-    'domain': domain,
-    'return_method': null,
-  }).outgoings;
-
-  List<BmOutgoing> makeRegistryList(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-  ) => emit(engine, {
-    'type': 'RequestHostList',
-    'target': targetId,
-    'return_method': null,
-  }).outgoings;
-
-  List<BmOutgoing> makeDeviceConnectRequested(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    String gameDeviceId,
-  ) => emit(engine, {
-    'type': 'ConnectToHost',
-    'target': targetId,
-    'host_id': gameDeviceId,
-  }).outgoings;
-
-  List<BmOutgoing> makeRequestXml(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    int width,
-    int height,
-  ) => emit(engine, {
-    'type': 'RequestControlScheme',
-    'target': targetId,
-    'width': width,
-    'height': height,
-  }).outgoings;
-
-  List<BmOutgoing> makeOnControlSchemeParsed(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-  ) => emit(engine, {
-    'type': 'ControlSchemeParsed',
-    'target': targetId,
-  }).outgoings;
-
-  List<BmOutgoing> makeButtonInvoke(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    String handler,
-    bool pressed,
-  ) => emit(engine, {
-    'type': 'SendButton',
-    'target': targetId,
-    'handler': handler,
-    'pressed': pressed,
-  }).outgoings;
-
-  List<BmOutgoing> makeDpadUpdate(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    int x,
-    int y,
-  ) => emit(engine, {
-    'type': 'SendDPad',
-    'target': targetId,
-    'x': x,
-    'y': y,
-  }).outgoings;
-
-  List<BmOutgoing> makeSendKeyString(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    String key,
-  ) => emit(engine, {
-    'type': 'SendKeyString',
-    'target': targetId,
-    'key': key,
-  }).outgoings;
-
-  List<BmOutgoing> makeSendNavigation(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    String nav,
-  ) => emit(engine, {
-    'type': 'SendNavigation',
-    'target': targetId,
-    'nav': nav,
-  }).outgoings;
-
-  void declareTouch(ffi.Pointer<Engine> engine, bool enabled, int nowMs) {
-    emit(engine, {'type': 'DeclareTouch', 'enabled': enabled}, nowMs: nowMs);
-  }
-
-  /// Reports what fingers did. The engine keeps the set they add up to and
-  /// sends it at the game's cadence, so a batch offered before its turn comes
-  /// back with nothing to send and [BmProcessOutput.nextSendMs] naming the
-  /// moment to try again.
-  BmProcessOutput makeTouchEvents(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    List<BmTouchEvent> events,
-    int nowMs,
-  ) => emit(engine, {
-    'type': 'TouchInput',
-    'target': targetId,
-    'inputs': events.map((e) => e.toWire()).toList(),
-  }, nowMs: nowMs);
-
-  /// Sends a set the caller assembled itself, unbatched. For input that does
-  /// not arrive as a pointer stream.
-  List<BmOutgoing> makeTouchSet(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    List<TouchPointData> touches,
-  ) => emit(engine, {
-    'type': 'SendTouch',
-    'target': targetId,
-    'touches': touches.map((t) => t.toWire()).toList(),
-  }).outgoings;
-
-  /// Sensor sends are paced by the engine at the interval the game asked for,
-  /// so a reading offered before its turn comes back with nothing to send.
-  /// These return the whole output because [BmProcessOutput.nextSendMs] is the
-  /// point: hold on to it and skip the call until then.
-  BmProcessOutput makeAccel(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    double x,
-    double y,
-    double z,
-    int nowMs,
-  ) => emit(engine, {
-    'type': 'SendAccel',
-    'target': targetId,
-    'x': x,
-    'y': y,
-    'z': z,
-  }, nowMs: nowMs);
-
-  BmProcessOutput makeGyro(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    double x,
-    double y,
-    double z,
-    int nowMs,
-  ) => emit(engine, {
-    'type': 'SendGyro',
-    'target': targetId,
-    'x': x,
-    'y': y,
-    'z': z,
-  }, nowMs: nowMs);
-
-  BmProcessOutput makeOrientation(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    double x,
-    double y,
-    double z,
-    double w,
-    int nowMs,
-  ) => emit(engine, {
-    'type': 'SendOrientation',
-    'target': targetId,
-    'x': x,
-    'y': y,
-    'z': z,
-    'w': w,
-  }, nowMs: nowMs);
-
-  List<BmOutgoing> makeSetCapabilities(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    int capabilities,
-  ) => emit(engine, {
-    'type': 'SetCapabilities',
-    'target': targetId,
-    'gyroscope': (capabilities & 1) != 0,
-    'orientation': (capabilities & 2) != 0,
-  }).outgoings;
-
-  List<BmOutgoing> makePause(ffi.Pointer<Engine> engine, String targetId) =>
-      emit(engine, {'type': 'Pause', 'target': targetId}).outgoings;
-
-  List<BmOutgoing> makeMenuEvent(
-    ffi.Pointer<Engine> engine,
-    String targetId,
-    String event,
-  ) => emit(engine, {
-    'type': 'SendMenuEvent',
-    'target': targetId,
-    'event': event,
-  }).outgoings;
-}
-
-class BmSchemeOffer {
-  /// 2 = updated, 1 = consumed, 0 = not a scheme set.
-  final int kind;
-  final Uint8List? scheme;
-  final bool initial;
-
-  const BmSchemeOffer(this.kind, this.scheme, this.initial);
-
-  bool get isUpdated => kind == 2;
-  bool get isNotScheme => kind == 0;
-}
-
-/// The result of offering one message to a [BmHandshaker].
-class HandshakeOutcome {
-  /// True when this was not a version exchange, so it belongs to the engine.
-  final bool passthrough;
-
-  /// Bytes to send back, when an answer is owed.
-  final Uint8List? reply;
-  final VersionCheck check;
-
-  const HandshakeOutcome._(this.passthrough, this.reply, this.check);
-
-  static const passthroughResult = HandshakeOutcome._(
-    true,
-    null,
-    VersionCheck.Compatible,
-  );
-
-  bool get compatible => check == VersionCheck.Compatible;
+  ProcessOutput _processOutput(Uint8List bytes) =>
+      ProcessOutput.fromMap(mp.deserialize(bytes) as Map);
 }
 
 /// The library refused a call: [code] for the app to act on, [message] to read.
@@ -632,9 +277,10 @@ class BmHandshaker {
     return bytes.isEmpty ? null : bytes;
   }
 
-  /// Offers one message. A passthrough result belongs to the engine.
+  /// Offers one message. A [PassthroughOutcome] means it was not a version
+  /// exchange, so it belongs to the engine.
   HandshakeOutcome onMessage(Uint8List message) {
-    if (_ptr == ffi.nullptr) return HandshakeOutcome.passthroughResult;
+    if (_ptr == ffi.nullptr) return const PassthroughOutcome();
     final out = _lib._checked(
       _lib._callOut(
         message,
@@ -642,17 +288,7 @@ class BmHandshaker {
             bm.bm_handshaker_on_message(_ptr, ptr, len, op, ol),
       ),
     );
-    if (out.isEmpty) return HandshakeOutcome.passthroughResult;
-    final decoded = mp.deserialize(out) as Map;
-    if (decoded['type'] != 'Received') {
-      return HandshakeOutcome.passthroughResult;
-    }
-    final reply = decoded['reply'];
-    return HandshakeOutcome._(
-      false,
-      reply == null ? null : Uint8List.fromList(List<int>.from(reply)),
-      VersionCheck.fromValue(decoded['check'] as int),
-    );
+    return HandshakeOutcome.fromMap(mp.deserialize(out) as Map);
   }
 
   /// Forgets the exchange so a reconnect starts over. A handshaker that still
@@ -669,15 +305,6 @@ class BmHandshaker {
   }
 }
 
-enum PolicySniffKind { wait, answer, passthrough }
-
-class PolicySniff {
-  final PolicySniffKind kind;
-  final Uint8List? data;
-  const PolicySniff._(this.kind, this.data);
-  static const waitResult = PolicySniff._(PolicySniffKind.wait, null);
-}
-
 class BmPolicySniffer {
   final BmLib _lib;
   ffi.Pointer<bm.Sniffer> _ptr;
@@ -689,33 +316,16 @@ class BmPolicySniffer {
 
   bool hungUp() => _ptr != ffi.nullptr && bm.bm_policy_sniffer_hung_up(_ptr);
 
-  PolicySniff feed(List<int> data) {
-    if (_ptr == ffi.nullptr) {
-      return PolicySniff._(
-        PolicySniffKind.passthrough,
-        data is Uint8List ? data : Uint8List.fromList(data),
-      );
-    }
+  Sniff feed(List<int> data) {
     final bytes = data is Uint8List ? data : Uint8List.fromList(data);
+    if (_ptr == ffi.nullptr) return PassthroughSniff(data: bytes);
     final out = _lib._checked(
       _lib._callOut(
         bytes,
         (ptr, len, op, ol) => bm.bm_policy_sniffer_feed(_ptr, ptr, len, op, ol),
       ),
     );
-    if (out.isEmpty) return PolicySniff.waitResult;
-    final decoded = mp.deserialize(out) as Map;
-    switch (decoded['type']) {
-      case 'Answer':
-        return const PolicySniff._(PolicySniffKind.answer, null);
-      case 'Passthrough':
-        return PolicySniff._(
-          PolicySniffKind.passthrough,
-          Uint8List.fromList(List<int>.from(decoded['data'] as List)),
-        );
-      default:
-        return PolicySniff.waitResult;
-    }
+    return Sniff.fromMap(mp.deserialize(out) as Map);
   }
 
   /// Starts over, so the next connection is watched from its first byte.
@@ -773,7 +383,7 @@ class BmSchemeAssembler {
 
   BmSchemeAssembler._(this._lib, this._ptr);
 
-  BmSchemeOffer offer(String setId, Uint8List blob) {
+  SchemeOffer offer(String setId, Uint8List blob) {
     final setIdBytes = utf8.encode(setId);
     final setIdPtr = calloc<ffi.Uint8>(
       setIdBytes.isEmpty ? 1 : setIdBytes.length,
@@ -800,23 +410,20 @@ class BmSchemeAssembler {
       outInitial,
     );
 
-    Uint8List? scheme;
-    var initial = false;
-    if (kind == 2) {
-      initial = outInitial.value;
-      if (outScheme.value != ffi.nullptr && outLen.value > 0) {
-        scheme = Uint8List.fromList(outScheme.value.asTypedList(outLen.value));
-        bm.bm_buffer_free(outScheme.value, outLen.value);
-      }
-    }
+    final scheme = _lib._readOut(kind == 2, outScheme, outLen);
+    final initial = outInitial.value;
 
     calloc.free(setIdPtr);
     calloc.free(blobPtr);
     calloc.free(outScheme);
     calloc.free(outLen);
     calloc.free(outInitial);
-    if (kind < 0) throw _lib._lastError();
-    return BmSchemeOffer(kind, scheme, initial);
+    return switch (kind) {
+      2 => UpdatedOffer(scheme: scheme, initial: initial),
+      1 => const ConsumedOffer(),
+      0 => const NotSchemeOffer(),
+      _ => throw _lib._lastError(),
+    };
   }
 
   Uint8List? current() {

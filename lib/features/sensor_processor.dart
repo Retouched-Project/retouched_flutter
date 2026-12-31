@@ -33,7 +33,7 @@ class SensorProcessor {
 
   ffi.Pointer<Engine> Function()? getEngine;
   String? Function()? getActiveGameDeviceId;
-  void Function(List<BmOutgoing>)? sendActions;
+  void Function(List<Outgoing>)? sendActions;
 
   SensorProcessor(this._lib);
 
@@ -50,13 +50,15 @@ class SensorProcessor {
           if (gameDeviceId == null) return;
           final now = DateTime.now().millisecondsSinceEpoch;
           if (_accelNextMs != null && now < _accelNextMs!) return;
-          final out = _lib.makeAccel(
+          final out = _lib.emit(
             getEngine!(),
-            gameDeviceId,
-            event.x / -9.80665,
-            event.y / -9.80665,
-            event.z / -9.80665,
-            now,
+            SendAccelCommand(
+              target: gameDeviceId,
+              x: event.x / -9.80665,
+              y: event.y / -9.80665,
+              z: event.z / -9.80665,
+            ),
+            nowMs: now,
           );
           _accelNextMs = out.nextSendMs;
           sendActions?.call(out.outgoings);
@@ -92,13 +94,15 @@ class SensorProcessor {
           if (gameDeviceId == null) return;
           final now = DateTime.now().millisecondsSinceEpoch;
           if (_gyroNextMs != null && now < _gyroNextMs!) return;
-          final out = _lib.makeGyro(
+          final out = _lib.emit(
             getEngine!(),
-            gameDeviceId,
-            event.x,
-            event.y,
-            event.z,
-            now,
+            SendGyroCommand(
+              target: gameDeviceId,
+              x: event.x,
+              y: event.y,
+              z: event.z,
+            ),
+            nowMs: now,
           );
           _gyroNextMs = out.nextSendMs;
           sendActions?.call(out.outgoings);
@@ -149,14 +153,10 @@ class SensorProcessor {
     final dz = iw * qz + ix * qy - iy * qx + iz * qw;
     final dw = iw * qw - ix * qx - iy * qy - iz * qz;
 
-    final out = _lib.makeOrientation(
+    final out = _lib.emit(
       getEngine!(),
-      gameDeviceId,
-      dx,
-      dy,
-      dz,
-      dw,
-      now,
+      SendOrientationCommand(target: gameDeviceId, x: dx, y: dy, z: dz, w: dw),
+      nowMs: now,
     );
     _orientationNextMs = out.nextSendMs;
     sendActions?.call(out.outgoings);
@@ -178,14 +178,16 @@ class SensorProcessor {
         if (_orientationNextMs != null && now < _orientationNextMs!) return;
         final quat = _computeQuaternion(accel, _lastMag);
 
-        final out = _lib.makeOrientation(
+        final out = _lib.emit(
           getEngine!(),
-          gameDeviceId,
-          quat[0],
-          quat[1],
-          quat[2],
-          quat[3],
-          now,
+          SendOrientationCommand(
+            target: gameDeviceId,
+            x: quat[0],
+            y: quat[1],
+            z: quat[2],
+            w: quat[3],
+          ),
+          nowMs: now,
         );
         _orientationNextMs = out.nextSendMs;
         sendActions?.call(out.outgoings);

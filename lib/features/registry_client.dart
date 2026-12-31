@@ -8,7 +8,7 @@ import '../bmlib/bm_lib.dart';
 /// records the hosts themselves as it parses them.
 class RegistryClient {
   List<String> games = const [];
-  List<BmRegistryInfo> gameInfos = const [];
+  List<BMRegistryInfo> gameInfos = const [];
   Completer<void>? registerCompleter;
   Completer<void>? listCompleter;
 
@@ -18,46 +18,44 @@ class RegistryClient {
     _safeComplete(registerCompleter);
   }
 
-  void onHostList(List<BmRegistryInfo> infos) {
+  void onHostList(List<BMRegistryInfo> infos) {
     _replaceGameInfos(infos);
     _safeComplete(listCompleter);
   }
 
-  void onHostUpsert(BmRegistryInfo? info) {
-    if (info == null) return;
+  void onHostUpsert(BMRegistryInfo info) {
     _updateGameInfos([info]);
   }
 
-  void onHostDisconnected(BmRegistryInfo? info) {
-    if (info == null) return;
+  void onHostDisconnected(BMRegistryInfo info) {
     _removeGameInfos([info]);
   }
 
-  void _replaceGameInfos(List<BmRegistryInfo> infos) {
+  void _replaceGameInfos(List<BMRegistryInfo> infos) {
     // The engine parsed this list and recorded every host in it.
     gameInfos = infos.toList(growable: false);
-    games = gameInfos.map((g) => g.deviceName).toList(growable: false);
+    games = gameInfos.map((g) => g.device.deviceName).toList(growable: false);
     onGamesChanged?.call(List.unmodifiable(games));
   }
 
-  void _updateGameInfos(List<BmRegistryInfo> infos) {
+  void _updateGameInfos(List<BMRegistryInfo> infos) {
     if (infos.isEmpty) return;
-    final map = {for (final g in gameInfos) g.deviceId: g};
+    final map = {for (final g in gameInfos) g.device.deviceId: g};
     for (final g in infos) {
-      map[g.deviceId] = g;
+      map[g.device.deviceId] = g;
     }
     gameInfos = map.values.toList(growable: false);
-    games = gameInfos.map((g) => g.deviceName).toList(growable: false);
+    games = gameInfos.map((g) => g.device.deviceName).toList(growable: false);
     onGamesChanged?.call(List.unmodifiable(games));
   }
 
-  void _removeGameInfos(List<BmRegistryInfo> infos) {
+  void _removeGameInfos(List<BMRegistryInfo> infos) {
     if (infos.isEmpty) return;
-    final removeIds = infos.map((i) => i.deviceId).toSet();
+    final removeIds = infos.map((i) => i.device.deviceId).toSet();
     gameInfos = gameInfos
-        .where((g) => !removeIds.contains(g.deviceId))
+        .where((g) => !removeIds.contains(g.device.deviceId))
         .toList(growable: false);
-    games = gameInfos.map((g) => g.deviceName).toList(growable: false);
+    games = gameInfos.map((g) => g.device.deviceName).toList(growable: false);
     onGamesChanged?.call(List.unmodifiable(games));
   }
 

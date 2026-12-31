@@ -4,7 +4,7 @@
 part of 'game_client.dart';
 
 extension GameClientEvents on GameClient {
-  void _handleOutput(BmProcessOutput output) {
+  void _handleOutput(ProcessOutput output) {
     _sendOutgoings(output.outgoings);
     _armEngineTimer(output.nextTimeMs);
     for (final event in output.events) {
@@ -12,66 +12,53 @@ extension GameClientEvents on GameClient {
     }
   }
 
-  void _handleEvent(BmEvent event) {
-    switch (event.type) {
-      case 'RegistrationResult':
+  void _handleEvent(Event event) {
+    switch (event) {
+      case RegistrationResultEvent():
         _registry.onRegistrationResult();
-        break;
-      case 'HostList':
-        _registry.onHostList(event.infos);
-        break;
-      case 'HostConnected':
-      case 'HostUpdated':
-        _registry.onHostUpsert(event.info);
-        break;
-      case 'HostDisconnected':
-        _registry.onHostDisconnected(event.info);
-        break;
-      case 'ControlConfig':
+      case HostListEvent(:final infos):
+        _registry.onHostList(infos);
+      case HostConnectedEvent(:final info) || HostUpdatedEvent(:final info):
+        _registry.onHostUpsert(info);
+      case HostDisconnectedEvent(:final info):
+        _registry.onHostDisconnected(info);
+      case ControlConfigEvent():
         _handleControlConfig(event);
-        break;
-      case 'ChunkProgress':
+      case ChunkProgressEvent():
         _handleChunkProgress(event);
-        break;
-      case 'ChunkComplete':
+      case ChunkCompleteEvent():
         _handleChunkComplete(event);
-        break;
-      case 'Vibrate':
+      case VibrateEvent():
         _doVibrate();
-        break;
-      case 'Invoke':
+      case InvokeEvent():
         _handleInvoke(event);
-        break;
-      case 'PeerConnected':
+      case PeerConnectedEvent():
         _handlePeerConnected(event);
-        break;
-      case 'ConnectionFailed':
+      case ConnectionFailedEvent():
         _handleConnectionFailed(event);
-        break;
       default:
-        _log.finest('Unhandled event: ${event.type}');
-        break;
+        _log.finest('Unhandled event: ${event.runtimeType}');
     }
   }
 
-  void _handlePeerConnected(BmEvent event) {
+  void _handlePeerConnected(PeerConnectedEvent event) {
     // Where the game takes datagrams is the engine's to know: it hears the
     // port in the ack and sees the host on every packet.
     _log.info(
-      'Game ${event.peerDeviceId} is ready, '
-      'datagram port ${event.peerUnreliablePort}',
+      'Game ${event.record.core.deviceId} is ready, '
+      'datagram port ${event.udpPort}',
     );
   }
 
-  void _handleConnectionFailed(BmEvent event) {
+  void _handleConnectionFailed(ConnectionFailedEvent event) {
     final failed = event.deviceId;
     _log.warning('Game reported connection failed: $failed');
-    if (failed.isNotEmpty && failed == _activeGame?.deviceId) {
+    if (failed.isNotEmpty && failed == _activeGame?.device.deviceId) {
       unawaited(disconnectGame());
     }
   }
 
-  void _handleInvoke(BmEvent invoke) {
+  void _handleInvoke(InvokeEvent invoke) {
     switch (invoke.method) {
       case 'vibrate':
         _doVibrate();
@@ -89,7 +76,7 @@ extension GameClientEvents on GameClient {
     }
   }
 
-  void _handleControlConfig(BmEvent cfg) {
+  void _handleControlConfig(ControlConfigEvent cfg) {
     if (cfg.controlMode != null) {
       // startString is the keyboard's initial text; only Text mode sends it.
       _lastControlConfig = GameControlConfig(
@@ -133,37 +120,37 @@ extension GameClientEvents on GameClient {
     }
   }
 
-  void _handleChunkProgress(BmEvent action) {
+  void _handleChunkProgress(ChunkProgressEvent action) {
     if (action.total <= 0) return;
     final progress = action.current / action.total;
     _lastProgress = progress.clamp(0.0, 1.0);
     _progressC.add(_lastProgress!);
   }
 
-  void _handleChunkComplete(BmEvent action) {
+  void _handleChunkComplete(ChunkCompleteEvent action) {
     unawaited(
       SchemeDumper.instance.save(
         action.setId,
         action.blob,
         _activeGame?.appId ?? '',
-        _activeGame?.deviceName ?? '',
+        _activeGame?.device.deviceName ?? '',
       ),
     );
     final assembler = _assembler;
     if (assembler == null) return;
     final result = assembler.offer(action.setId, action.blob);
-    if (!result.isUpdated || result.scheme == null) return;
-    final scheme = ControlScheme.fromBuffer(result.scheme!);
-    _lib.declareTouch(
+    if (result is! UpdatedOffer) return;
+    final scheme = ControlScheme.fromBuffer(result.scheme);
+    _lib.emit(
       _engine!,
-      scheme.isTouchEnabled(),
-      DateTime.now().millisecondsSinceEpoch,
+      DeclareTouchCommand(enabled: scheme.isTouchEnabled()),
+      nowMs: DateTime.now().millisecondsSinceEpoch,
     );
     _currentScheme = scheme;
     if (result.initial) {
       final game = _activeGame;
       if (game != null) {
-        _sendOutgoings(_lib.makeOnControlSchemeParsed(_engine!, game.deviceId));
+        _emit(ControlSchemeParsedCommand(target: game.device.deviceId));
       }
       if (scheme.isAccelerometerEnabled()) {
         _sensors.startAccel();

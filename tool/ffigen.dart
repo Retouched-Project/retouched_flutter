@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 ddavef/KinteLiX retouched_flutter
 
-// Regenerates lib/bmlib/bronze_monkey.g.dart from the header of the
-// bronze-monkey checkout named in pubspec.yaml. Run after the header changes:
+// Brings in the bindings of the bronze-monkey checkout named in pubspec.yaml:
+// the functions from its header as lib/bmlib/bronze_monkey.g.dart, and the types
+// it generates as lib/bmlib/bronze_monkey_types.g.dart. Run after either changes:
 //
 //   dart run tool/ffigen.dart
 
@@ -21,7 +22,8 @@ void main() {
   final dir =
       pubspec['hooks']['user_defines']['retouched']['bronze_monkey_dir']
           as String;
-  final header = packageRoot.resolve('$dir/').resolve('bronze_monkey.h');
+  final checkout = packageRoot.resolve('$dir/');
+  final header = checkout.resolve('bronze_monkey.h');
   if (!File.fromUri(header).existsSync()) {
     stderr.writeln(
       'No header at ${header.toFilePath()}. Generate it in the bronze-monkey '
@@ -43,12 +45,13 @@ void main() {
     ),
     functions: Functions.includeAll,
     structs: Structs.includeAll,
-    enums: Enums(
-      include: Declarations.includeAll,
-      renameMember: (declaration, member) =>
-          member.replaceFirst('${declaration.originalName}_', ''),
-    ),
   ).generate();
+
+  final types = packageRoot
+      .resolve('lib/bmlib/bronze_monkey_types.g.dart')
+      .toFilePath();
+  File.fromUri(checkout.resolve('bronze_monkey.dart')).copySync(types);
+  Process.runSync(Platform.resolvedExecutable, ['format', types]);
 }
 
 List<String> _builtinIncludes() {

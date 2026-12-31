@@ -185,7 +185,7 @@ class _HomePageState extends State<HomePage>
     }
   }
 
-  Future<void> _launchGame(BmRegistryInfo game) async {
+  Future<void> _launchGame(BMRegistryInfo game) async {
     if (_inSession) return;
     if ((game.maxPlayers ?? 0) > 0 &&
         (game.currentPlayers ?? 0) >= (game.maxPlayers ?? 0)) {

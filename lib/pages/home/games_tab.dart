@@ -13,7 +13,7 @@ class GamesTab extends StatelessWidget {
   const GamesTab({super.key, required this.client, required this.onLaunchGame});
 
   final GameClient? client;
-  final void Function(BmRegistryInfo game) onLaunchGame;
+  final void Function(BMRegistryInfo game) onLaunchGame;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +62,7 @@ class GamesTab extends StatelessWidget {
                     ),
                   ),
                   title: Text(
-                    game.deviceName,
+                    game.device.deviceName,
                     style: const TextStyle(color: Colors.white),
                   ),
                   trailing: _slotIndicator(game),
@@ -76,7 +76,7 @@ class GamesTab extends StatelessWidget {
     );
   }
 
-  Widget _slotIndicator(BmRegistryInfo game) {
+  Widget _slotIndicator(BMRegistryInfo game) {
     final color = _slotColor(game.slotId);
     final hexColor =
         '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';

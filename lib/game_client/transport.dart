@@ -4,20 +4,24 @@
 part of 'game_client.dart';
 
 extension GameClientTransport on GameClient {
+  void _emit(Command command) =>
+      _sendOutgoings(_lib.emit(_engine!, command).outgoings);
+
   /// The payload is ready to write, so this only has to pick a path.
-  void _sendOutgoings(List<BmOutgoing> outgoings) {
+  void _sendOutgoings(List<Outgoing> outgoings) {
     for (final outgoing in outgoings) {
-      if (outgoing.via.datagram) {
-        _sendUdp(outgoing.payload, outgoing.via);
-      } else {
-        _resolveSocket(outgoing.targetDeviceId)?.add(outgoing.payload);
+      switch (outgoing.via) {
+        case final DatagramVia via:
+          _sendUdp(outgoing.payload, via);
+        case StreamVia():
+          _resolveSocket(outgoing.targetDeviceId)?.add(outgoing.payload);
       }
     }
   }
 
   /// The engine has already decided these bytes go by datagram, so anything
   /// stopping that is worth saying. Input is frequent, so it is said once.
-  void _sendUdp(Uint8List payload, BmVia via) {
+  void _sendUdp(Uint8List payload, DatagramVia via) {
     if (_udpSocket == null) {
       _warnUdpOnce('there is no socket to send from');
       return;
@@ -103,11 +107,8 @@ extension GameClientTransport on GameClient {
   /// Releases what the engine held for a peer. Its outgoings are the notices
   /// a registry owes anyone still watching, so they still have to be written.
   void _tellEnginePeerGone(String deviceId) {
-    final engine = _engine;
-    if (engine == null || deviceId.isEmpty) return;
-    _sendOutgoings(
-      _lib.emit(engine, {'type': 'PeerGone', 'device_id': deviceId}).outgoings,
-    );
+    if (_engine == null || deviceId.isEmpty) return;
+    _emit(PeerGoneCommand(deviceId: deviceId));
   }
 
   void _warnUdpOnce(String why) {
@@ -118,7 +119,7 @@ extension GameClientTransport on GameClient {
 
   Socket? _resolveSocket(String targetDeviceId) {
     if (targetDeviceId == serverDeviceId) return _socket;
-    if (_activeGame != null && targetDeviceId == _activeGame!.deviceId) {
+    if (_activeGame != null && targetDeviceId == _activeGame!.device.deviceId) {
       return _gameSocket ?? _socket;
     }
     return null;
@@ -128,13 +129,12 @@ extension GameClientTransport on GameClient {
     final sniffer = _gamePolicySniffer;
     if (!sniffer.isWatching) return data;
 
-    final sniff = sniffer.feed(data);
-    switch (sniff.kind) {
-      case PolicySniffKind.wait:
+    switch (sniffer.feed(data)) {
+      case WaitSniff():
         return null;
-      case PolicySniffKind.passthrough:
-        return sniff.data;
-      case PolicySniffKind.answer:
+      case PassthroughSniff(:final data):
+        return data;
+      case AnswerSniff():
         _answerPolicyRequest();
         return null;
     }

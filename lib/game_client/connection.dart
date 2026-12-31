@@ -22,15 +22,18 @@ extension GameClientConnection on GameClient {
       _socket!.setOption(SocketOption.tcpNoDelay, true);
 
       await _initIdentity();
-      final localHost = await _determineLocalHost();
-      _engine = _lib.createEngine(
-        _deviceId!,
-        _deviceName!,
-        _deviceType,
-        localHost,
-        udpPort,
-        clientPort,
+      final address = BMAddress(
+        address: await _determineLocalHost(),
+        unreliablePort: udpPort,
+        reliablePort: clientPort,
       );
+      final device = DeviceCore(
+        deviceId: _deviceId!,
+        deviceName: _deviceName!,
+        deviceType: _deviceType,
+        address: address,
+      );
+      _engine = _lib.createEngine(device);
       _assembler = _lib.createSchemeAssembler();
       _applySessionInputs(0);
 
@@ -46,19 +49,25 @@ extension GameClientConnection on GameClient {
         onDone: _onDone,
       );
 
-      _lib.peerReachable(
+      _lib.emit(
         _engine!,
-        serverDeviceId,
-        serverDeviceName,
-        DeviceType.Server,
-        server.ip,
-        0,
-        server.registryPort,
+        PeerReachableCommand(
+          device: DeviceCore(
+            deviceId: serverDeviceId,
+            deviceName: serverDeviceName,
+            deviceType: DeviceType.Server,
+            address: BMAddress(
+              address: server.ip,
+              unreliablePort: 0,
+              reliablePort: server.registryPort,
+            ),
+          ),
+        ),
       );
 
       await _bindGameListeners();
 
-      await _sendRegistration(localHost);
+      _sendRegistration(device, address);
       await _waitForRegister(timeout: timeout);
 
       await requestList();
@@ -76,11 +85,13 @@ extension GameClientConnection on GameClient {
     if (_engine == null) return;
     _lib.configure(
       _engine!,
-      gyroscope: (capabilities & 1) != 0,
-      orientation: (capabilities & 2) != 0,
-      screenWidth: _screenWidth,
-      screenHeight: _screenHeight,
-      datagrams: true,
+      EngineConfig(
+        gyroscope: (capabilities & 1) != 0,
+        orientation: (capabilities & 2) != 0,
+        screenWidth: _screenWidth,
+        screenHeight: _screenHeight,
+        datagrams: true,
+      ),
     );
   }
 
@@ -138,8 +149,7 @@ extension GameClientConnection on GameClient {
   }
 
   Future<void> requestList() async {
-    final actions = _lib.makeRegistryList(_engine!, serverDeviceId);
-    _sendOutgoings(actions);
+    _emit(const RequestHostListCommand(target: serverDeviceId));
   }
 
   Future<bool> serverStillThere({
@@ -232,27 +242,23 @@ extension GameClientConnection on GameClient {
     _deviceName = await DeviceInfo().getDeviceName();
   }
 
-  Future<void> _sendRegistration(String localHost) async {
-    final info = BmRegistryInfo(
+  void _sendRegistration(DeviceCore device, BMAddress address) {
+    final info = BMRegistryInfo(
       slotId: 0,
-      appId: _appId ?? 'retouched',
+      appId: _appId!,
       currentPlayers: 0,
       maxPlayers: 0,
-      deviceType: _deviceType,
-      deviceId: _deviceId ?? '',
-      deviceName: _deviceName ?? 'Unknown',
-      address: localHost,
-      unreliablePort: udpPort,
-      reliablePort: clientPort,
+      device: device,
+      deviceAddress: address,
     );
     _selfInfo = info;
-    final actions = _lib.makeRegistryRegister(
-      _engine!,
-      serverDeviceId,
-      info,
-      'retouchedflutter',
+    _emit(
+      RegisterCommand(
+        target: serverDeviceId,
+        info: info,
+        domain: 'retouchedflutter',
+      ),
     );
-    _sendOutgoings(actions);
   }
 
   void _onData(List<int> data) {
@@ -265,12 +271,12 @@ extension GameClientConnection on GameClient {
       return;
     }
     for (final frame in frames) {
-      final outcome = _registryHandshaker.onMessage(frame);
-      if (outcome.passthrough) {
-        _receive(frame, source: _socket?.remoteAddress.address);
-        continue;
+      switch (_registryHandshaker.onMessage(frame)) {
+        case PassthroughOutcome():
+          _receive(frame, source: _socket?.remoteAddress.address);
+        case final ReceivedOutcome outcome:
+          _answerHandshake(outcome, _socket, 'Registry');
       }
-      _answerHandshake(outcome, _socket, 'Registry');
     }
   }
 
@@ -282,9 +288,11 @@ extension GameClientConnection on GameClient {
         _lib.processIncoming(
           engine,
           message,
-          source: source,
-          datagram: datagram,
-          nowMs: DateTime.now().millisecondsSinceEpoch,
+          Arrival(
+            source: source,
+            datagram: datagram,
+            nowMs: DateTime.now().millisecondsSinceEpoch,
+          ),
         ),
       );
     } on BmError catch (e) {
@@ -306,12 +314,12 @@ extension GameClientConnection on GameClient {
   }
 
   /// A responder answers the version exchange and never opens it.
-  void _answerHandshake(HandshakeOutcome outcome, Socket? socket, String who) {
+  void _answerHandshake(ReceivedOutcome outcome, Socket? socket, String who) {
     final reply = outcome.reply;
     if (reply != null && socket != null) {
       socket.add(_lib.frame(reply));
     }
-    if (!outcome.compatible) {
+    if (outcome.check != VersionCheck.Compatible) {
       _log.severe('$who version is not compatible: ${outcome.check}');
     }
   }
@@ -336,12 +344,12 @@ extension GameClientConnection on GameClient {
       return;
     }
     for (final frame in frames) {
-      final outcome = _gameHandshaker.onMessage(frame);
-      if (outcome.passthrough) {
-        _receive(frame, source: _gameSocket?.remoteAddress.address);
-        continue;
+      switch (_gameHandshaker.onMessage(frame)) {
+        case PassthroughOutcome():
+          _receive(frame, source: _gameSocket?.remoteAddress.address);
+        case final ReceivedOutcome outcome:
+          _answerHandshake(outcome, _gameSocket, 'Game');
       }
-      _answerHandshake(outcome, _gameSocket, 'Game');
     }
   }
 

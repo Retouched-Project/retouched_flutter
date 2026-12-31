@@ -125,8 +125,8 @@ class GameClient {
   String? _appId;
   DeviceType _deviceType = DeviceType.Palm;
 
-  BmRegistryInfo? _selfInfo;
-  BmRegistryInfo? _activeGame;
+  BMRegistryInfo? _selfInfo;
+  BMRegistryInfo? _activeGame;
   double? _lastProgress;
   bool _isPaused = false;
   int _screenWidth = 480;
@@ -144,7 +144,7 @@ class GameClient {
 
   // Held until the engine says it would take them. Appending is all this
   // does: what the events mean is the engine's to work out.
-  final List<BmTouchEvent> _touchQueue = [];
+  final List<TouchInput> _touchQueue = [];
   int? _touchSendDueAt;
   late final Capabilities _capabilities;
   ServerSocket? _policyServer;
@@ -158,13 +158,13 @@ class GameClient {
   Stream<ControlScheme?> get schemeStream => _schemeC.stream;
   Stream<GameControlConfig> get controlConfigStream => _controlConfigC.stream;
   Stream<void> get disconnectedStream => _disconnectedC.stream;
-  List<BmRegistryInfo> get gameInfos => _registry.gameInfos;
+  List<BMRegistryInfo> get gameInfos => _registry.gameInfos;
   String? get activeGameAppId => _activeGame?.appId;
 
   GameClient(this.server) {
     _sensors = SensorProcessor(_lib);
     _sensors.getEngine = () => _engine!;
-    _sensors.getActiveGameDeviceId = () => _activeGame?.deviceId;
+    _sensors.getActiveGameDeviceId = () => _activeGame?.device.deviceId;
     _sensors.sendActions = _sendOutgoings;
 
     _registry = RegistryClient();

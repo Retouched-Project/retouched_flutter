@@ -19,7 +19,7 @@ extension GameClientSession on GameClient {
     _forgetQueuedTouches();
   }
 
-  Future<void> connectToGame(BmRegistryInfo game) async {
+  Future<void> connectToGame(BMRegistryInfo game) async {
     _activeGame = game;
     _isPaused = false;
     if (_selfInfo == null) return;
@@ -28,12 +28,12 @@ extension GameClientSession on GameClient {
       _schemeC.add(null);
     }
     await _closeGameLink();
-    final actions = _lib.makeDeviceConnectRequested(
-      _engine!,
-      serverDeviceId,
-      game.deviceId,
+    _emit(
+      ConnectToHostCommand(
+        target: serverDeviceId,
+        hostId: game.device.deviceId,
+      ),
     );
-    _sendOutgoings(actions);
     MetricsService.send(
       type: MetricsService.sessionStart,
       appId: game.appId,
@@ -66,7 +66,7 @@ extension GameClientSession on GameClient {
       );
       // The engine must be told the peer is gone,
       // otherwise it would keep holding it
-      _tellEnginePeerGone(game.deviceId);
+      _tellEnginePeerGone(game.device.deviceId);
     }
     _activeGame = null;
     _forgetGameSession();
@@ -92,7 +92,7 @@ extension GameClientSession on GameClient {
           StreamSubscription? sub;
           sub = socket.listen(
             (data) {
-              if (sniffer.feed(data).kind != PolicySniffKind.answer) return;
+              if (sniffer.feed(data) is! AnswerSniff) return;
               socket.add(_lib.policyResponse);
               socket.flush().then((_) {
                 sub?.cancel();
@@ -153,15 +153,13 @@ extension GameClientSession on GameClient {
     final game = _activeGame;
     if (game == null || _isPaused == pause) return;
     _isPaused = pause;
-    final actions = _lib.makePause(_engine!, game.deviceId);
-    _sendOutgoings(actions);
+    _emit(PauseCommand(target: game.device.deviceId));
   }
 
   void sendMenuEvent(String event) {
     final game = _activeGame;
     if (game == null) return;
-    final actions = _lib.makeMenuEvent(_engine!, game.deviceId, event);
-    _sendOutgoings(actions);
+    _emit(SendMenuEventCommand(target: game.device.deviceId, event: event));
   }
 
   Future<void> disconnectGame() => _teardownGame();

@@ -10,34 +10,31 @@ extension GameClientInput on GameClient {
   void handleButton(String handler, bool pressed) {
     final game = _activeGame;
     if (game == null) return;
-    final actions = _lib.makeButtonInvoke(
-      _engine!,
-      game.deviceId,
-      handler,
-      pressed,
+    _emit(
+      SendButtonCommand(
+        target: game.device.deviceId,
+        handler: handler,
+        pressed: pressed,
+      ),
     );
-    _sendOutgoings(actions);
   }
 
   void handleDpad(int x, int y) {
     final game = _activeGame;
     if (game == null) return;
-    final actions = _lib.makeDpadUpdate(_engine!, game.deviceId, x, y);
-    _sendOutgoings(actions);
+    _emit(SendDPadCommand(target: game.device.deviceId, x: x, y: y));
   }
 
   void sendKeyString(String key) {
     final game = _activeGame;
     if (game == null) return;
-    final actions = _lib.makeSendKeyString(_engine!, game.deviceId, key);
-    _sendOutgoings(actions);
+    _emit(SendKeyStringCommand(target: game.device.deviceId, key: key));
   }
 
   void sendNavigation(String nav) {
     final game = _activeGame;
     if (game == null) return;
-    final actions = _lib.makeSendNavigation(_engine!, game.deviceId, nav);
-    _sendOutgoings(actions);
+    _emit(SendNavigationCommand(target: game.device.deviceId, nav: nav));
   }
 
   void handleTouchEvent(
@@ -49,7 +46,7 @@ extension GameClientInput on GameClient {
     if (_activeGame == null || phase == null) return;
 
     _touchQueue.add(
-      BmPointerEvent(
+      PointerInput(
         id: touch.id,
         x: touch.x,
         y: touch.y,
@@ -75,9 +72,13 @@ extension GameClientInput on GameClient {
     final game = _activeGame;
     if (game == null || _touchQueue.isEmpty) return;
 
-    final events = List<BmTouchEvent>.of(_touchQueue);
+    final inputs = List<TouchInput>.of(_touchQueue);
     _touchQueue.clear();
-    final out = _lib.makeTouchEvents(_engine!, game.deviceId, events, nowMs);
+    final out = _lib.emit(
+      _engine!,
+      TouchInputCommand(target: game.device.deviceId, inputs: inputs),
+      nowMs: nowMs,
+    );
     _touchSendDueAt = out.nextSendMs;
     _sendOutgoings(out.outgoings);
     _armEngineTimer(out.nextTimeMs);
