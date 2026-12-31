@@ -360,8 +360,7 @@ class BmFramer {
         (ptr, len, op, ol) => bm.bm_framer_feed(_ptr, ptr, len, op, ol),
       ),
     );
-    final decoded = mp.deserialize(out) as List;
-    return decoded.map((m) => Uint8List.fromList(List<int>.from(m))).toList();
+    return (mp.deserialize(out) as List).cast<Uint8List>();
   }
 
   /// Drops anything half read, for when a connection restarts.
