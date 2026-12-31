@@ -478,9 +478,9 @@ class BmLib {
     List<BmTouchEvent> events,
     int nowMs,
   ) => emit(engine, {
-    'type': 'TouchEvent',
+    'type': 'TouchInput',
     'target': targetId,
-    'events': events.map((e) => e.toWire()).toList(),
+    'inputs': events.map((e) => e.toWire()).toList(),
   }, nowMs: nowMs);
 
   /// Sends a set the caller assembled itself, unbatched. For input that does
