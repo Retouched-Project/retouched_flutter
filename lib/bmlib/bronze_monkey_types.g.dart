@@ -123,6 +123,17 @@ final class EngineConfig {
     this.maxChunkBytes = 65535,
   });
 
+  EngineConfig.fromMap(Map map)
+    : server = map['server'] as bool,
+      opensSessions = map['opens_sessions'] as bool,
+      gyroscope = map['gyroscope'] as bool,
+      orientation = map['orientation'] as bool,
+      screenWidth = map['screen_width'] as int,
+      screenHeight = map['screen_height'] as int,
+      approvesRegistrations = map['approves_registrations'] as bool,
+      datagrams = map['datagrams'] as bool,
+      maxChunkBytes = map['max_chunk_bytes'] as int;
+
   Map<String, Object?> toMap() => {
     'server': server,
     'opens_sessions': opensSessions,
@@ -146,6 +157,11 @@ final class Arrival {
   final int? nowMs;
 
   const Arrival({this.source, this.datagram = false, this.nowMs});
+
+  Arrival.fromMap(Map map)
+    : source = map['source'] as String?,
+      datagram = map['datagram'] as bool,
+      nowMs = map['now_ms'] as int?;
 
   Map<String, Object?> toMap() => {
     'source': source,
@@ -776,6 +792,12 @@ enum TouchPhase {
 sealed class TouchInput {
   const TouchInput();
 
+  factory TouchInput.fromMap(Map map) => switch (map['type']) {
+    'Pointer' => PointerInput.fromMap(map),
+    'CancelAll' => const CancelAllInput(),
+    final other => throw FormatException('No TouchInput is called $other'),
+  };
+
   Map<String, Object?> toMap();
 }
 
@@ -795,6 +817,14 @@ final class PointerInput extends TouchInput {
     required this.screenWidth,
     required this.screenHeight,
   });
+
+  PointerInput.fromMap(Map map)
+    : id = map['id'] as int,
+      x = map['x'] as double,
+      y = map['y'] as double,
+      phase = TouchPhase.fromValue(map['phase'] as int),
+      screenWidth = map['screen_width'] as int,
+      screenHeight = map['screen_height'] as int;
 
   @override
   Map<String, Object?> toMap() => {
@@ -857,6 +887,10 @@ final class Screen {
 
   const Screen({required this.width, required this.height});
 
+  Screen.fromMap(Map map)
+    : width = map['width'] as int,
+      height = map['height'] as int;
+
   Map<String, Object?> toMap() => {'width': width, 'height': height};
 }
 
@@ -875,6 +909,12 @@ final class Rect {
     required this.height,
   });
 
+  Rect.fromMap(Map map)
+    : left = map['left'] as double,
+      top = map['top'] as double,
+      width = map['width'] as double,
+      height = map['height'] as double;
+
   Map<String, Object?> toMap() => {
     'left': left,
     'top': top,
@@ -885,6 +925,77 @@ final class Rect {
 
 sealed class Command {
   const Command();
+
+  factory Command.fromMap(Map map) => switch (map['type']) {
+    'Raw' => RawCommand.fromMap(map),
+    'SendObject' => SendObjectCommand.fromMap(map),
+    'Invoke' => InvokeCommand.fromMap(map),
+    'Relay' => RelayCommand.fromMap(map),
+    'ApproveRegistration' => ApproveRegistrationCommand.fromMap(map),
+    'DenyRegistration' => DenyRegistrationCommand.fromMap(map),
+    'PeerGone' => PeerGoneCommand.fromMap(map),
+    'Register' => RegisterCommand.fromMap(map),
+    'RequestHostList' => RequestHostListCommand.fromMap(map),
+    'UpdateHostInfo' => UpdateHostInfoCommand.fromMap(map),
+    'Unregister' => UnregisterCommand.fromMap(map),
+    'SetHostVisible' => SetHostVisibleCommand.fromMap(map),
+    'ConnectToHost' => ConnectToHostCommand.fromMap(map),
+    'ReportConnectionFailed' => ReportConnectionFailedCommand.fromMap(map),
+    'DeclareTouch' => DeclareTouchCommand.fromMap(map),
+    'TouchInput' => TouchInputCommand.fromMap(map),
+    'SendTouch' => SendTouchCommand.fromMap(map),
+    'SendAccel' => SendAccelCommand.fromMap(map),
+    'SendGyro' => SendGyroCommand.fromMap(map),
+    'SendOrientation' => SendOrientationCommand.fromMap(map),
+    'SendDPad' => SendDPadCommand.fromMap(map),
+    'SendButton' => SendButtonCommand.fromMap(map),
+    'SendMenuEvent' => SendMenuEventCommand.fromMap(map),
+    'SendKeyString' => SendKeyStringCommand.fromMap(map),
+    'SendNavigation' => SendNavigationCommand.fromMap(map),
+    'SetCapabilities' => SetCapabilitiesCommand.fromMap(map),
+    'ConfigureSensor' => ConfigureSensorCommand.fromMap(map),
+    'SetReliability' => SetReliabilityCommand.fromMap(map),
+    'SetControlMode' => SetControlModeCommand.fromMap(map),
+    'Vibrate' => VibrateCommand.fromMap(map),
+    'Pause' => PauseCommand.fromMap(map),
+    'Ping' => PingCommand.fromMap(map),
+    'RequestControlScheme' => RequestControlSchemeCommand.fromMap(map),
+    'SendControlScheme' => SendControlSchemeCommand.fromMap(map),
+    'UpdateScheme' => UpdateSchemeCommand.fromMap(map),
+    'LoadScheme' => LoadSchemeCommand.fromMap(map),
+    'AssignScheme' => AssignSchemeCommand.fromMap(map),
+    'BeginScheme' => BeginSchemeCommand.fromMap(map),
+    'AddImage' => AddImageCommand.fromMap(map),
+    'AddButton' => AddButtonCommand.fromMap(map),
+    'AddDPad' => AddDPadCommand.fromMap(map),
+    'AddText' => AddTextCommand.fromMap(map),
+    'SetRect' => SetRectCommand.fromMap(map),
+    'SetHitRect' => SetHitRectCommand.fromMap(map),
+    'SetObjectHidden' => SetObjectHiddenCommand.fromMap(map),
+    'SetObjectPage' => SetObjectPageCommand.fromMap(map),
+    'ShowPage' => ShowPageCommand.fromMap(map),
+    'SetSamplingMode' => SetSamplingModeCommand.fromMap(map),
+    'ClearHitRect' => ClearHitRectCommand.fromMap(map),
+    'SetColor' => SetColorCommand.fromMap(map),
+    'SetTextSize' => SetTextSizeCommand.fromMap(map),
+    'SetDeadzone' => SetDeadzoneCommand.fromMap(map),
+    'SetRadial' => SetRadialCommand.fromMap(map),
+    'RemoveMenuOption' => RemoveMenuOptionCommand.fromMap(map),
+    'SetObjectText' => SetObjectTextCommand.fromMap(map),
+    'ReplaceArtwork' => ReplaceArtworkCommand.fromMap(map),
+    'RemoveObject' => RemoveObjectCommand.fromMap(map),
+    'AddMenuOption' => AddMenuOptionCommand.fromMap(map),
+    'SendSchemeUpdate' => SendSchemeUpdateCommand.fromMap(map),
+    'PeerReachable' => PeerReachableCommand.fromMap(map),
+    'ControlSchemeParsed' => ControlSchemeParsedCommand.fromMap(map),
+    'StoreCookie' => StoreCookieCommand.fromMap(map),
+    'RequestCookie' => RequestCookieCommand.fromMap(map),
+    'SendCookie' => SendCookieCommand.fromMap(map),
+    'UpdateWallet' => UpdateWalletCommand.fromMap(map),
+    'PromptTrialUpsell' => PromptTrialUpsellCommand.fromMap(map),
+    'WaitForNewHost' => WaitForNewHostCommand.fromMap(map),
+    final other => throw FormatException('No Command is called $other'),
+  };
 
   Map<String, Object?> toMap();
 }
@@ -901,6 +1012,12 @@ final class RawCommand extends Command {
     required this.reliability,
     required this.payload,
   });
+
+  RawCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      channel = ChannelType.fromValue(map['channel'] as int),
+      reliability = BMReliability.fromValue(map['reliability'] as int),
+      payload = map['payload'] as Uint8List;
 
   @override
   Map<String, Object?> toMap() => {
@@ -925,6 +1042,18 @@ final class SendObjectCommand extends Command {
     this.reliability,
   });
 
+  SendObjectCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      object = BMObject.fromMap(map['object'] as Map),
+      channel = _optional(
+        map['channel'],
+        (value) => ChannelType.fromValue(value as int),
+      ),
+      reliability = _optional(
+        map['reliability'],
+        (value) => BMReliability.fromValue(value as int),
+      );
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendObject',
@@ -947,6 +1076,14 @@ final class InvokeCommand extends Command {
     this.returnMethod,
     required this.params,
   });
+
+  InvokeCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      method = map['method'] as String,
+      returnMethod = map['return_method'] as String?,
+      params = [
+        for (final item in map['params'] as List) Value.fromMap(item as Map),
+      ];
 
   @override
   Map<String, Object?> toMap() => {
@@ -973,6 +1110,15 @@ final class RelayCommand extends Command {
     required this.params,
   });
 
+  RelayCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      destination = BMRegistryInfo.fromMap(map['destination'] as Map),
+      method = map['method'] as String,
+      returnMethod = map['return_method'] as String?,
+      params = [
+        for (final item in map['params'] as List) Value.fromMap(item as Map),
+      ];
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'Relay',
@@ -989,6 +1135,9 @@ final class ApproveRegistrationCommand extends Command {
 
   const ApproveRegistrationCommand({required this.deviceId});
 
+  ApproveRegistrationCommand.fromMap(Map map)
+    : deviceId = map['device_id'] as String;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'ApproveRegistration',
@@ -1001,6 +1150,9 @@ final class DenyRegistrationCommand extends Command {
 
   const DenyRegistrationCommand({required this.deviceId});
 
+  DenyRegistrationCommand.fromMap(Map map)
+    : deviceId = map['device_id'] as String;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'DenyRegistration',
@@ -1012,6 +1164,8 @@ final class PeerGoneCommand extends Command {
   final String deviceId;
 
   const PeerGoneCommand({required this.deviceId});
+
+  PeerGoneCommand.fromMap(Map map) : deviceId = map['device_id'] as String;
 
   @override
   Map<String, Object?> toMap() => {'type': 'PeerGone', 'device_id': deviceId};
@@ -1030,6 +1184,12 @@ final class RegisterCommand extends Command {
     this.returnMethod,
   });
 
+  RegisterCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      info = BMRegistryInfo.fromMap(map['info'] as Map),
+      domain = map['domain'] as String?,
+      returnMethod = map['return_method'] as String?;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'Register',
@@ -1045,6 +1205,10 @@ final class RequestHostListCommand extends Command {
   final String? returnMethod;
 
   const RequestHostListCommand({required this.target, this.returnMethod});
+
+  RequestHostListCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      returnMethod = map['return_method'] as String?;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1065,6 +1229,11 @@ final class UpdateHostInfoCommand extends Command {
     this.returnMethod,
   });
 
+  UpdateHostInfoCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      info = BMRegistryInfo.fromMap(map['info'] as Map),
+      returnMethod = map['return_method'] as String?;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'UpdateHostInfo',
@@ -1079,6 +1248,10 @@ final class UnregisterCommand extends Command {
   final String? returnMethod;
 
   const UnregisterCommand({required this.target, this.returnMethod});
+
+  UnregisterCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      returnMethod = map['return_method'] as String?;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1099,6 +1272,11 @@ final class SetHostVisibleCommand extends Command {
     required this.notifyEveryone,
   });
 
+  SetHostVisibleCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      visible = map['visible'] as bool,
+      notifyEveryone = map['notify_everyone'] as bool;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetHostVisible',
@@ -1113,6 +1291,10 @@ final class ConnectToHostCommand extends Command {
   final String hostId;
 
   const ConnectToHostCommand({required this.target, required this.hostId});
+
+  ConnectToHostCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      hostId = map['host_id'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1131,6 +1313,10 @@ final class ReportConnectionFailedCommand extends Command {
     required this.controllerId,
   });
 
+  ReportConnectionFailedCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      controllerId = map['controller_id'] as String;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'ReportConnectionFailed',
@@ -1144,6 +1330,8 @@ final class DeclareTouchCommand extends Command {
 
   const DeclareTouchCommand({required this.enabled});
 
+  DeclareTouchCommand.fromMap(Map map) : enabled = map['enabled'] as bool;
+
   @override
   Map<String, Object?> toMap() => {'type': 'DeclareTouch', 'enabled': enabled};
 }
@@ -1153,6 +1341,13 @@ final class TouchInputCommand extends Command {
   final List<TouchInput> inputs;
 
   const TouchInputCommand({required this.target, required this.inputs});
+
+  TouchInputCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      inputs = [
+        for (final item in map['inputs'] as List)
+          TouchInput.fromMap(item as Map),
+      ];
 
   @override
   Map<String, Object?> toMap() => {
@@ -1167,6 +1362,12 @@ final class SendTouchCommand extends Command {
   final List<Touch> touches;
 
   const SendTouchCommand({required this.target, required this.touches});
+
+  SendTouchCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      touches = [
+        for (final item in map['touches'] as List) Touch.fromMap(item as Map),
+      ];
 
   @override
   Map<String, Object?> toMap() => {
@@ -1188,6 +1389,12 @@ final class SendAccelCommand extends Command {
     required this.y,
     required this.z,
   });
+
+  SendAccelCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      x = map['x'] as double,
+      y = map['y'] as double,
+      z = map['z'] as double;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1211,6 +1418,12 @@ final class SendGyroCommand extends Command {
     required this.y,
     required this.z,
   });
+
+  SendGyroCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      x = map['x'] as double,
+      y = map['y'] as double,
+      z = map['z'] as double;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1237,6 +1450,13 @@ final class SendOrientationCommand extends Command {
     required this.w,
   });
 
+  SendOrientationCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      x = map['x'] as double,
+      y = map['y'] as double,
+      z = map['z'] as double,
+      w = map['w'] as double;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendOrientation',
@@ -1259,6 +1479,11 @@ final class SendDPadCommand extends Command {
     required this.y,
   });
 
+  SendDPadCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      x = map['x'] as int,
+      y = map['y'] as int;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendDPad',
@@ -1279,6 +1504,11 @@ final class SendButtonCommand extends Command {
     required this.pressed,
   });
 
+  SendButtonCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      handler = map['handler'] as String,
+      pressed = map['pressed'] as bool;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendButton',
@@ -1294,6 +1524,10 @@ final class SendMenuEventCommand extends Command {
 
   const SendMenuEventCommand({required this.target, required this.event});
 
+  SendMenuEventCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      event = map['event'] as String;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendMenuEvent',
@@ -1308,6 +1542,10 @@ final class SendKeyStringCommand extends Command {
 
   const SendKeyStringCommand({required this.target, required this.key});
 
+  SendKeyStringCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      key = map['key'] as String;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendKeyString',
@@ -1321,6 +1559,10 @@ final class SendNavigationCommand extends Command {
   final String nav;
 
   const SendNavigationCommand({required this.target, required this.nav});
+
+  SendNavigationCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      nav = map['nav'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1340,6 +1582,11 @@ final class SetCapabilitiesCommand extends Command {
     required this.gyroscope,
     required this.orientation,
   });
+
+  SetCapabilitiesCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      gyroscope = map['gyroscope'] as bool,
+      orientation = map['orientation'] as bool;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1363,6 +1610,12 @@ final class ConfigureSensorCommand extends Command {
     this.intervalMs,
   });
 
+  ConfigureSensorCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      sensor = Sensor.fromValue(map['sensor'] as int),
+      enabled = map['enabled'] as bool?,
+      intervalMs = map['interval_ms'] as int?;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'ConfigureSensor',
@@ -1384,6 +1637,11 @@ final class SetReliabilityCommand extends Command {
     required this.sensors,
   });
 
+  SetReliabilityCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      touch = BMReliability.fromValue(map['touch'] as int),
+      sensors = BMReliability.fromValue(map['sensors'] as int);
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetReliability',
@@ -1404,6 +1662,11 @@ final class SetControlModeCommand extends Command {
     this.text,
   });
 
+  SetControlModeCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      mode = ControlMode.fromValue(map['mode'] as int),
+      text = map['text'] as String?;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetControlMode',
@@ -1418,6 +1681,8 @@ final class VibrateCommand extends Command {
 
   const VibrateCommand({required this.target});
 
+  VibrateCommand.fromMap(Map map) : target = map['target'] as String;
+
   @override
   Map<String, Object?> toMap() => {'type': 'Vibrate', 'target': target};
 }
@@ -1427,6 +1692,8 @@ final class PauseCommand extends Command {
 
   const PauseCommand({required this.target});
 
+  PauseCommand.fromMap(Map map) : target = map['target'] as String;
+
   @override
   Map<String, Object?> toMap() => {'type': 'Pause', 'target': target};
 }
@@ -1435,6 +1702,8 @@ final class PingCommand extends Command {
   final String target;
 
   const PingCommand({required this.target});
+
+  PingCommand.fromMap(Map map) : target = map['target'] as String;
 
   @override
   Map<String, Object?> toMap() => {'type': 'Ping', 'target': target};
@@ -1451,6 +1720,11 @@ final class RequestControlSchemeCommand extends Command {
     required this.height,
   });
 
+  RequestControlSchemeCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      width = map['width'] as int,
+      height = map['height'] as int;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'RequestControlScheme',
@@ -1466,6 +1740,10 @@ final class SendControlSchemeCommand extends Command {
 
   const SendControlSchemeCommand({required this.target, required this.xml});
 
+  SendControlSchemeCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      xml = map['xml'] as Uint8List;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendControlScheme',
@@ -1479,6 +1757,10 @@ final class UpdateSchemeCommand extends Command {
   final Uint8List xml;
 
   const UpdateSchemeCommand({required this.target, required this.xml});
+
+  UpdateSchemeCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      xml = map['xml'] as Uint8List;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1499,6 +1781,14 @@ final class LoadSchemeCommand extends Command {
     this.forScreen,
   });
 
+  LoadSchemeCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      xml = map['xml'] as Uint8List,
+      forScreen = _optional(
+        map['for_screen'],
+        (value) => Screen.fromMap(value as Map),
+      );
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'LoadScheme',
@@ -1513,6 +1803,10 @@ final class AssignSchemeCommand extends Command {
   final int index;
 
   const AssignSchemeCommand({required this.device, required this.index});
+
+  AssignSchemeCommand.fromMap(Map map)
+    : device = map['device'] as String,
+      index = map['index'] as int;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1543,6 +1837,19 @@ final class BeginSchemeCommand extends Command {
     this.forScreen,
   });
 
+  BeginSchemeCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      width = map['width'] as int,
+      height = map['height'] as int,
+      orientation = map['orientation'] as String,
+      touchEnabled = map['touch_enabled'] as bool,
+      accelerometerEnabled = map['accelerometer_enabled'] as bool,
+      sample = map['sample'] as String,
+      forScreen = _optional(
+        map['for_screen'],
+        (value) => Screen.fromMap(value as Map),
+      );
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'BeginScheme',
@@ -1570,6 +1877,12 @@ final class AddImageCommand extends Command {
     required this.artwork,
   });
 
+  AddImageCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      rect = Rect.fromMap(map['rect'] as Map),
+      artwork = map['artwork'] as Uint8List;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'AddImage',
@@ -1596,6 +1909,14 @@ final class AddButtonCommand extends Command {
     required this.up,
     required this.down,
   });
+
+  AddButtonCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      handler = map['handler'] as String,
+      rect = Rect.fromMap(map['rect'] as Map),
+      up = map['up'] as Uint8List,
+      down = map['down'] as Uint8List;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1628,6 +1949,15 @@ final class AddDPadCommand extends Command {
     required this.radial,
   });
 
+  AddDPadCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      handler = map['handler'] as String,
+      rect = Rect.fromMap(map['rect'] as Map),
+      states = [for (final item in map['states'] as List) item as Uint8List],
+      deadzone = map['deadzone'] as double,
+      radial = map['radial'] as bool;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'AddDPad',
@@ -1658,6 +1988,14 @@ final class AddTextCommand extends Command {
     required this.color,
   });
 
+  AddTextCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      rect = Rect.fromMap(map['rect'] as Map),
+      text = map['text'] as String,
+      size = map['size'] as double,
+      color = map['color'] as int;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'AddText',
@@ -1681,6 +2019,11 @@ final class SetRectCommand extends Command {
     required this.rect,
   });
 
+  SetRectCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      rect = Rect.fromMap(map['rect'] as Map);
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetRect',
@@ -1700,6 +2043,11 @@ final class SetHitRectCommand extends Command {
     required this.name,
     required this.rect,
   });
+
+  SetHitRectCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      rect = Rect.fromMap(map['rect'] as Map);
 
   @override
   Map<String, Object?> toMap() => {
@@ -1721,6 +2069,11 @@ final class SetObjectHiddenCommand extends Command {
     required this.hidden,
   });
 
+  SetObjectHiddenCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      hidden = map['hidden'] as bool;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetObjectHidden',
@@ -1741,6 +2094,11 @@ final class SetObjectPageCommand extends Command {
     required this.page,
   });
 
+  SetObjectPageCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      page = map['page'] as int;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetObjectPage',
@@ -1755,6 +2113,10 @@ final class ShowPageCommand extends Command {
   final int page;
 
   const ShowPageCommand({required this.index, required this.page});
+
+  ShowPageCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      page = map['page'] as int;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1775,6 +2137,11 @@ final class SetSamplingModeCommand extends Command {
     required this.mode,
   });
 
+  SetSamplingModeCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      mode = map['mode'] as String;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetSamplingMode',
@@ -1789,6 +2156,10 @@ final class ClearHitRectCommand extends Command {
   final String name;
 
   const ClearHitRectCommand({required this.index, required this.name});
+
+  ClearHitRectCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1808,6 +2179,11 @@ final class SetColorCommand extends Command {
     required this.name,
     required this.color,
   });
+
+  SetColorCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      color = map['color'] as int;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1829,6 +2205,11 @@ final class SetTextSizeCommand extends Command {
     required this.size,
   });
 
+  SetTextSizeCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      size = map['size'] as double;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetTextSize',
@@ -1848,6 +2229,11 @@ final class SetDeadzoneCommand extends Command {
     required this.name,
     required this.deadzone,
   });
+
+  SetDeadzoneCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      deadzone = map['deadzone'] as double;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1869,6 +2255,11 @@ final class SetRadialCommand extends Command {
     required this.radial,
   });
 
+  SetRadialCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      radial = map['radial'] as bool;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SetRadial',
@@ -1883,6 +2274,10 @@ final class RemoveMenuOptionCommand extends Command {
   final String title;
 
   const RemoveMenuOptionCommand({required this.index, required this.title});
+
+  RemoveMenuOptionCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      title = map['title'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1902,6 +2297,11 @@ final class SetObjectTextCommand extends Command {
     required this.name,
     required this.text,
   });
+
+  SetObjectTextCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      text = map['text'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1925,6 +2325,12 @@ final class ReplaceArtworkCommand extends Command {
     required this.artwork,
   });
 
+  ReplaceArtworkCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String,
+      asset = map['asset'] as String,
+      artwork = map['artwork'] as Uint8List;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'ReplaceArtwork',
@@ -1940,6 +2346,10 @@ final class RemoveObjectCommand extends Command {
   final String name;
 
   const RemoveObjectCommand({required this.index, required this.name});
+
+  RemoveObjectCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      name = map['name'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -1964,6 +2374,13 @@ final class AddMenuOptionCommand extends Command {
     required this.icon,
   });
 
+  AddMenuOptionCommand.fromMap(Map map)
+    : index = map['index'] as int,
+      title = map['title'] as String,
+      event = map['event'] as String,
+      closeOnSelect = map['close_on_select'] as bool,
+      icon = map['icon'] as int;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'AddMenuOption',
@@ -1981,6 +2398,10 @@ final class SendSchemeUpdateCommand extends Command {
 
   const SendSchemeUpdateCommand({required this.target, this.index});
 
+  SendSchemeUpdateCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      index = map['index'] as int?;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendSchemeUpdate',
@@ -1994,6 +2415,9 @@ final class PeerReachableCommand extends Command {
 
   const PeerReachableCommand({required this.device});
 
+  PeerReachableCommand.fromMap(Map map)
+    : device = DeviceCore.fromMap(map['device'] as Map);
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'PeerReachable',
@@ -2005,6 +2429,9 @@ final class ControlSchemeParsedCommand extends Command {
   final String target;
 
   const ControlSchemeParsedCommand({required this.target});
+
+  ControlSchemeParsedCommand.fromMap(Map map)
+    : target = map['target'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -2024,6 +2451,11 @@ final class StoreCookieCommand extends Command {
     required this.value,
   });
 
+  StoreCookieCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      name = map['name'] as String,
+      value = map['value'] as String;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'StoreCookie',
@@ -2038,6 +2470,10 @@ final class RequestCookieCommand extends Command {
   final String name;
 
   const RequestCookieCommand({required this.target, required this.name});
+
+  RequestCookieCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      name = map['name'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -2058,6 +2494,11 @@ final class SendCookieCommand extends Command {
     required this.value,
   });
 
+  SendCookieCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      name = map['name'] as String,
+      value = map['value'] as String;
+
   @override
   Map<String, Object?> toMap() => {
     'type': 'SendCookie',
@@ -2072,6 +2513,8 @@ final class UpdateWalletCommand extends Command {
 
   const UpdateWalletCommand({required this.target});
 
+  UpdateWalletCommand.fromMap(Map map) : target = map['target'] as String;
+
   @override
   Map<String, Object?> toMap() => {'type': 'UpdateWallet', 'target': target};
 }
@@ -2080,6 +2523,8 @@ final class PromptTrialUpsellCommand extends Command {
   final String target;
 
   const PromptTrialUpsellCommand({required this.target});
+
+  PromptTrialUpsellCommand.fromMap(Map map) : target = map['target'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -2096,6 +2541,10 @@ final class WaitForNewHostCommand extends Command {
     required this.target,
     required this.hostDeviceId,
   });
+
+  WaitForNewHostCommand.fromMap(Map map)
+    : target = map['target'] as String,
+      hostDeviceId = map['host_device_id'] as String;
 
   @override
   Map<String, Object?> toMap() => {
@@ -2282,6 +2731,8 @@ final class DeviceRecord {
         map['info'],
         (value) => BMRegistryInfo.fromMap(value as Map),
       );
+
+  Map<String, Object?> toMap() => {'core': core.toMap(), 'info': info?.toMap()};
 }
 
 sealed class Event {
@@ -2328,6 +2779,8 @@ sealed class Event {
     'ChunkComplete' => ChunkCompleteEvent.fromMap(map),
     final other => throw FormatException('No Event is called $other'),
   };
+
+  Map<String, Object?> toMap();
 }
 
 final class PeerSeenEvent extends Event {
@@ -2337,6 +2790,12 @@ final class PeerSeenEvent extends Event {
 
   PeerSeenEvent.fromMap(Map map)
     : record = DeviceRecord.fromMap(map['record'] as Map);
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'PeerSeen',
+    'record': record.toMap(),
+  };
 }
 
 final class PeerConnectedEvent extends Event {
@@ -2348,6 +2807,13 @@ final class PeerConnectedEvent extends Event {
   PeerConnectedEvent.fromMap(Map map)
     : record = DeviceRecord.fromMap(map['record'] as Map),
       udpPort = map['udp_port'] as int;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'PeerConnected',
+    'record': record.toMap(),
+    'udp_port': udpPort,
+  };
 }
 
 final class PeerGoneEvent extends Event {
@@ -2356,6 +2822,9 @@ final class PeerGoneEvent extends Event {
   const PeerGoneEvent({required this.deviceId});
 
   PeerGoneEvent.fromMap(Map map) : deviceId = map['device_id'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'PeerGone', 'device_id': deviceId};
 }
 
 final class ConnectionFailedEvent extends Event {
@@ -2365,6 +2834,12 @@ final class ConnectionFailedEvent extends Event {
 
   ConnectionFailedEvent.fromMap(Map map)
     : deviceId = map['device_id'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'ConnectionFailed',
+    'device_id': deviceId,
+  };
 }
 
 final class PeerRegisteredEvent extends Event {
@@ -2382,6 +2857,14 @@ final class PeerRegisteredEvent extends Event {
     : info = BMRegistryInfo.fromMap(map['info'] as Map),
       domain = map['domain'] as String?,
       success = map['success'] as bool;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'PeerRegistered',
+    'info': info.toMap(),
+    'domain': domain,
+    'success': success,
+  };
 }
 
 final class RegistrationResultEvent extends Event {
@@ -2390,6 +2873,12 @@ final class RegistrationResultEvent extends Event {
   const RegistrationResultEvent({required this.success});
 
   RegistrationResultEvent.fromMap(Map map) : success = map['success'] as bool;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'RegistrationResult',
+    'success': success,
+  };
 }
 
 final class HostInfoUpdateResultEvent extends Event {
@@ -2398,6 +2887,12 @@ final class HostInfoUpdateResultEvent extends Event {
   const HostInfoUpdateResultEvent({required this.success});
 
   HostInfoUpdateResultEvent.fromMap(Map map) : success = map['success'] as bool;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'HostInfoUpdateResult',
+    'success': success,
+  };
 }
 
 final class UnregistrationResultEvent extends Event {
@@ -2406,6 +2901,12 @@ final class UnregistrationResultEvent extends Event {
   const UnregistrationResultEvent({required this.success});
 
   UnregistrationResultEvent.fromMap(Map map) : success = map['success'] as bool;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'UnregistrationResult',
+    'success': success,
+  };
 }
 
 final class RegistrationPendingEvent extends Event {
@@ -2417,6 +2918,13 @@ final class RegistrationPendingEvent extends Event {
   RegistrationPendingEvent.fromMap(Map map)
     : info = BMRegistryInfo.fromMap(map['info'] as Map),
       domain = map['domain'] as String?;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'RegistrationPending',
+    'info': info.toMap(),
+    'domain': domain,
+  };
 }
 
 final class SlotAssignedEvent extends Event {
@@ -2426,6 +2934,12 @@ final class SlotAssignedEvent extends Event {
 
   SlotAssignedEvent.fromMap(Map map)
     : info = BMRegistryInfo.fromMap(map['info'] as Map);
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'SlotAssigned',
+    'info': info.toMap(),
+  };
 }
 
 final class HostConnectedEvent extends Event {
@@ -2435,6 +2949,12 @@ final class HostConnectedEvent extends Event {
 
   HostConnectedEvent.fromMap(Map map)
     : info = BMRegistryInfo.fromMap(map['info'] as Map);
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'HostConnected',
+    'info': info.toMap(),
+  };
 }
 
 final class HostUpdatedEvent extends Event {
@@ -2444,6 +2964,9 @@ final class HostUpdatedEvent extends Event {
 
   HostUpdatedEvent.fromMap(Map map)
     : info = BMRegistryInfo.fromMap(map['info'] as Map);
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'HostUpdated', 'info': info.toMap()};
 }
 
 final class HostDisconnectedEvent extends Event {
@@ -2453,6 +2976,12 @@ final class HostDisconnectedEvent extends Event {
 
   HostDisconnectedEvent.fromMap(Map map)
     : info = BMRegistryInfo.fromMap(map['info'] as Map);
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'HostDisconnected',
+    'info': info.toMap(),
+  };
 }
 
 final class HostListEvent extends Event {
@@ -2465,6 +2994,12 @@ final class HostListEvent extends Event {
         for (final item in map['infos'] as List)
           BMRegistryInfo.fromMap(item as Map),
       ];
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'HostList',
+    'infos': infos.map((item) => item.toMap()).toList(),
+  };
 }
 
 final class DeviceConnectRequestedEvent extends Event {
@@ -2474,6 +3009,12 @@ final class DeviceConnectRequestedEvent extends Event {
 
   DeviceConnectRequestedEvent.fromMap(Map map)
     : info = BMRegistryInfo.fromMap(map['info'] as Map);
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'DeviceConnectRequested',
+    'info': info.toMap(),
+  };
 }
 
 final class RelayedEvent extends Event {
@@ -2499,6 +3040,16 @@ final class RelayedEvent extends Event {
       params = [
         for (final item in map['params'] as List) Value.fromMap(item as Map),
       ];
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Relayed',
+    'sender': sender,
+    'destination': destination,
+    'method': method,
+    'return_method': returnMethod,
+    'params': params.map((item) => item.toMap()).toList(),
+  };
 }
 
 final class DeviceKilledEvent extends Event {
@@ -2507,6 +3058,12 @@ final class DeviceKilledEvent extends Event {
   const DeviceKilledEvent({required this.deviceId});
 
   DeviceKilledEvent.fromMap(Map map) : deviceId = map['device_id'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'DeviceKilled',
+    'device_id': deviceId,
+  };
 }
 
 final class TouchEvent extends Event {
@@ -2520,6 +3077,13 @@ final class TouchEvent extends Event {
       touches = [
         for (final item in map['touches'] as List) Touch.fromMap(item as Map),
       ];
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Touch',
+    'sender': sender,
+    'touches': touches.map((item) => item.toMap()).toList(),
+  };
 }
 
 final class AccelEvent extends Event {
@@ -2540,6 +3104,15 @@ final class AccelEvent extends Event {
       x = map['x'] as double,
       y = map['y'] as double,
       z = map['z'] as double;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Accel',
+    'sender': sender,
+    'x': x,
+    'y': y,
+    'z': z,
+  };
 }
 
 final class GyroEvent extends Event {
@@ -2560,6 +3133,15 @@ final class GyroEvent extends Event {
       x = map['x'] as double,
       y = map['y'] as double,
       z = map['z'] as double;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Gyro',
+    'sender': sender,
+    'x': x,
+    'y': y,
+    'z': z,
+  };
 }
 
 final class OrientationEvent extends Event {
@@ -2583,6 +3165,16 @@ final class OrientationEvent extends Event {
       y = map['y'] as double,
       z = map['z'] as double,
       w = map['w'] as double;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Orientation',
+    'sender': sender,
+    'x': x,
+    'y': y,
+    'z': z,
+    'w': w,
+  };
 }
 
 final class DPadEvent extends Event {
@@ -2596,6 +3188,14 @@ final class DPadEvent extends Event {
     : sender = map['sender'] as String,
       x = map['x'] as int,
       y = map['y'] as int;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'DPad',
+    'sender': sender,
+    'x': x,
+    'y': y,
+  };
 }
 
 final class ButtonEvent extends Event {
@@ -2613,6 +3213,14 @@ final class ButtonEvent extends Event {
     : sender = map['sender'] as String,
       handler = map['handler'] as String,
       pressed = map['pressed'] as bool;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Button',
+    'sender': sender,
+    'handler': handler,
+    'pressed': pressed,
+  };
 }
 
 final class MenuEventEvent extends Event {
@@ -2624,6 +3232,13 @@ final class MenuEventEvent extends Event {
   MenuEventEvent.fromMap(Map map)
     : sender = map['sender'] as String,
       event = map['event'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'MenuEvent',
+    'sender': sender,
+    'event': event,
+  };
 }
 
 final class KeyStringEvent extends Event {
@@ -2635,6 +3250,13 @@ final class KeyStringEvent extends Event {
   KeyStringEvent.fromMap(Map map)
     : sender = map['sender'] as String,
       key = map['key'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'KeyString',
+    'sender': sender,
+    'key': key,
+  };
 }
 
 final class NavigationEvent extends Event {
@@ -2646,6 +3268,13 @@ final class NavigationEvent extends Event {
   NavigationEvent.fromMap(Map map)
     : sender = map['sender'] as String,
       nav = map['nav'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Navigation',
+    'sender': sender,
+    'nav': nav,
+  };
 }
 
 final class CapabilitiesEvent extends Event {
@@ -2663,6 +3292,14 @@ final class CapabilitiesEvent extends Event {
     : sender = map['sender'] as String,
       gyroscope = map['gyroscope'] as bool,
       orientation = map['orientation'] as bool;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Capabilities',
+    'sender': sender,
+    'gyroscope': gyroscope,
+    'orientation': orientation,
+  };
 }
 
 final class ControlConfigEvent extends Event {
@@ -2710,6 +3347,23 @@ final class ControlConfigEvent extends Event {
       portalId = map['portal_id'] as String?,
       returnAppId = map['return_app_id'] as String?,
       startString = map['start_string'] as String?;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'ControlConfig',
+    'touch_enabled': touchEnabled,
+    'accel_enabled': accelEnabled,
+    'gyro_enabled': gyroEnabled,
+    'orientation_enabled': orientationEnabled,
+    'touch_interval_ms': touchIntervalMs,
+    'accel_interval_ms': accelIntervalMs,
+    'gyro_interval_ms': gyroIntervalMs,
+    'orientation_interval_ms': orientationIntervalMs,
+    'control_mode': controlMode?.value,
+    'portal_id': portalId,
+    'return_app_id': returnAppId,
+    'start_string': startString,
+  };
 }
 
 final class VibrateEvent extends Event {
@@ -2718,6 +3372,9 @@ final class VibrateEvent extends Event {
   const VibrateEvent({required this.sender});
 
   VibrateEvent.fromMap(Map map) : sender = map['sender'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'Vibrate', 'sender': sender};
 }
 
 final class PauseEvent extends Event {
@@ -2726,6 +3383,9 @@ final class PauseEvent extends Event {
   const PauseEvent({required this.sender});
 
   PauseEvent.fromMap(Map map) : sender = map['sender'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'Pause', 'sender': sender};
 }
 
 final class ControlSchemeRequestedEvent extends Event {
@@ -2752,6 +3412,17 @@ final class ControlSchemeRequestedEvent extends Event {
       requester = map['requester'] as String,
       answered = map['answered'] as bool,
       index = map['index'] as int?;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'ControlSchemeRequested',
+    'sender': sender,
+    'width': width,
+    'height': height,
+    'requester': requester,
+    'answered': answered,
+    'index': index,
+  };
 }
 
 final class ControlSchemeParsedEvent extends Event {
@@ -2766,6 +3437,13 @@ final class ControlSchemeParsedEvent extends Event {
   ControlSchemeParsedEvent.fromMap(Map map)
     : sender = map['sender'] as String,
       deviceId = map['device_id'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'ControlSchemeParsed',
+    'sender': sender,
+    'device_id': deviceId,
+  };
 }
 
 final class CookieRequestedEvent extends Event {
@@ -2777,6 +3455,13 @@ final class CookieRequestedEvent extends Event {
   CookieRequestedEvent.fromMap(Map map)
     : sender = map['sender'] as String,
       name = map['name'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'CookieRequested',
+    'sender': sender,
+    'name': name,
+  };
 }
 
 final class CookieStoredEvent extends Event {
@@ -2794,6 +3479,14 @@ final class CookieStoredEvent extends Event {
     : sender = map['sender'] as String,
       name = map['name'] as String,
       value = map['value'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'CookieStored',
+    'sender': sender,
+    'name': name,
+    'value': value,
+  };
 }
 
 final class CookieEvent extends Event {
@@ -2811,6 +3504,14 @@ final class CookieEvent extends Event {
     : sender = map['sender'] as String,
       name = map['name'] as String,
       value = map['value'] as String;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Cookie',
+    'sender': sender,
+    'name': name,
+    'value': value,
+  };
 }
 
 final class InvokeEvent extends Event {
@@ -2833,6 +3534,15 @@ final class InvokeEvent extends Event {
       params = [
         for (final item in map['params'] as List) Value.fromMap(item as Map),
       ];
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Invoke',
+    'sender': sender,
+    'method': method,
+    'return_method': returnMethod,
+    'params': params.map((item) => item.toMap()).toList(),
+  };
 }
 
 final class ChunkProgressEvent extends Event {
@@ -2853,6 +3563,15 @@ final class ChunkProgressEvent extends Event {
       setId = map['set_id'] as String,
       current = map['current'] as int,
       total = map['total'] as int;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'ChunkProgress',
+    'device_id': deviceId,
+    'set_id': setId,
+    'current': current,
+    'total': total,
+  };
 }
 
 final class ChunkCompleteEvent extends Event {
@@ -2870,6 +3589,14 @@ final class ChunkCompleteEvent extends Event {
     : deviceId = map['device_id'] as String,
       setId = map['set_id'] as String,
       blob = map['blob'] as Uint8List;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'ChunkComplete',
+    'device_id': deviceId,
+    'set_id': setId,
+    'blob': blob,
+  };
 }
 
 /// Which path an outgoing message is built for, and where that path leads.
@@ -2881,10 +3608,15 @@ sealed class Via {
     'Datagram' => DatagramVia.fromMap(map),
     final other => throw FormatException('No Via is called $other'),
   };
+
+  Map<String, Object?> toMap();
 }
 
 final class StreamVia extends Via {
   const StreamVia();
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'Stream'};
 }
 
 final class DatagramVia extends Via {
@@ -2896,6 +3628,13 @@ final class DatagramVia extends Via {
   DatagramVia.fromMap(Map map)
     : address = map['address'] as String,
       port = map['port'] as int;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Datagram',
+    'address': address,
+    'port': port,
+  };
 }
 
 final class Outgoing {
@@ -2919,6 +3658,14 @@ final class Outgoing {
       reliability = BMReliability.fromValue(map['reliability'] as int),
       via = Via.fromMap(map['via'] as Map),
       payload = map['payload'] as Uint8List;
+
+  Map<String, Object?> toMap() => {
+    'target_device_id': targetDeviceId,
+    'channel': channel.value,
+    'reliability': reliability.value,
+    'via': via.toMap(),
+    'payload': payload,
+  };
 }
 
 final class ProcessOutput {
@@ -2951,6 +3698,13 @@ final class ProcessOutput {
       ],
       nextTimeMs = map['next_time_ms'] as int?,
       nextSendMs = map['next_send_ms'] as int?;
+
+  Map<String, Object?> toMap() => {
+    'events': events.map((item) => item.toMap()).toList(),
+    'outgoings': outgoings.map((item) => item.toMap()).toList(),
+    'next_time_ms': nextTimeMs,
+    'next_send_ms': nextSendMs,
+  };
 }
 
 sealed class SchemeOffer {
@@ -2962,6 +3716,8 @@ sealed class SchemeOffer {
     'NotScheme' => const NotSchemeOffer(),
     final other => throw FormatException('No SchemeOffer is called $other'),
   };
+
+  Map<String, Object?> toMap();
 }
 
 final class UpdatedOffer extends SchemeOffer {
@@ -2973,14 +3729,27 @@ final class UpdatedOffer extends SchemeOffer {
   UpdatedOffer.fromMap(Map map)
     : scheme = map['scheme'] as Uint8List,
       initial = map['initial'] as bool;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Updated',
+    'scheme': scheme,
+    'initial': initial,
+  };
 }
 
 final class ConsumedOffer extends SchemeOffer {
   const ConsumedOffer();
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'Consumed'};
 }
 
 final class NotSchemeOffer extends SchemeOffer {
   const NotSchemeOffer();
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'NotScheme'};
 }
 
 enum VersionCheck {
@@ -3009,10 +3778,15 @@ sealed class HandshakeOutcome {
       'No HandshakeOutcome is called $other',
     ),
   };
+
+  Map<String, Object?> toMap();
 }
 
 final class PassthroughOutcome extends HandshakeOutcome {
   const PassthroughOutcome();
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'Passthrough'};
 }
 
 final class ReceivedOutcome extends HandshakeOutcome {
@@ -3033,6 +3807,15 @@ final class ReceivedOutcome extends HandshakeOutcome {
       minimum = BMVersion.fromMap(map['minimum'] as Map),
       check = VersionCheck.fromValue(map['check'] as int),
       reply = map['reply'] as Uint8List?;
+
+  @override
+  Map<String, Object?> toMap() => {
+    'type': 'Received',
+    'current': current.toMap(),
+    'minimum': minimum.toMap(),
+    'check': check.value,
+    'reply': reply,
+  };
 }
 
 /// What a policy sniffer made of the bytes it was given.
@@ -3045,14 +3828,22 @@ sealed class Sniff {
     'Passthrough' => PassthroughSniff.fromMap(map),
     final other => throw FormatException('No Sniff is called $other'),
   };
+
+  Map<String, Object?> toMap();
 }
 
 final class WaitSniff extends Sniff {
   const WaitSniff();
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'Wait'};
 }
 
 final class AnswerSniff extends Sniff {
   const AnswerSniff();
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'Answer'};
 }
 
 final class PassthroughSniff extends Sniff {
@@ -3061,6 +3852,9 @@ final class PassthroughSniff extends Sniff {
   const PassthroughSniff({required this.data});
 
   PassthroughSniff.fromMap(Map map) : data = map['data'] as Uint8List;
+
+  @override
+  Map<String, Object?> toMap() => {'type': 'Passthrough', 'data': data};
 }
 
 final class LogRecord {
@@ -3081,6 +3875,13 @@ final class LogRecord {
       level = LogLevel.fromValue(map['level'] as int),
       target = map['target'] as String,
       message = map['message'] as String;
+
+  Map<String, Object?> toMap() => {
+    'seq': seq,
+    'level': level.value,
+    'target': target,
+    'message': message,
+  };
 }
 
 final class LogDrain {
@@ -3095,6 +3896,11 @@ final class LogDrain {
           LogRecord.fromMap(item as Map),
       ],
       dropped = map['dropped'] as int;
+
+  Map<String, Object?> toMap() => {
+    'records': records.map((item) => item.toMap()).toList(),
+    'dropped': dropped,
+  };
 }
 
 final class VersionInfo {
@@ -3112,6 +3918,12 @@ final class VersionInfo {
     : library = map['library'] as String,
       sdk = map['sdk'] as String,
       sdkMinimum = map['sdk_minimum'] as String;
+
+  Map<String, Object?> toMap() => {
+    'library': library,
+    'sdk': sdk,
+    'sdk_minimum': sdkMinimum,
+  };
 }
 
 enum ErrorCode {
