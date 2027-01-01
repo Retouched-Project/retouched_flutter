@@ -60,11 +60,11 @@ class GameClient {
   StreamSubscription<List<int>>? _sub;
   BmHandshaker? _registryHandshakerInst;
   BmHandshaker get _registryHandshaker =>
-      _registryHandshakerInst ??= _lib.createHandshaker(LinkRole.Responder);
+      _registryHandshakerInst ??= _lib.createHandshaker(LinkRole.responder);
 
   BmHandshaker? _gameHandshakerInst;
   BmHandshaker get _gameHandshaker =>
-      _gameHandshakerInst ??= _lib.createHandshaker(LinkRole.Responder);
+      _gameHandshakerInst ??= _lib.createHandshaker(LinkRole.responder);
 
   BmFramer? _registryFramerInst;
   BmFramer get _registryFramer => _registryFramerInst ??= _lib.createFramer();
@@ -123,7 +123,7 @@ class GameClient {
   String? _deviceId;
   String? _deviceName;
   String? _appId;
-  DeviceType _deviceType = DeviceType.Palm;
+  DeviceType _deviceType = DeviceType.palm;
 
   BMRegistryInfo? _selfInfo;
   BMRegistryInfo? _activeGame;

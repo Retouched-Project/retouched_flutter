@@ -11,9 +11,9 @@ final class DeviceInfo {
   }
 
   static DeviceType platformDeviceType() {
-    if (Platform.isAndroid) return DeviceType.Android;
-    if (Platform.isIOS) return DeviceType.IPhone;
-    return DeviceType.Palm;
+    if (Platform.isAndroid) return DeviceType.android;
+    if (Platform.isIOS) return DeviceType.iphone;
+    return DeviceType.palm;
   }
 
   Future<String> getDeviceName() async {

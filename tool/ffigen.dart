@@ -44,7 +44,10 @@ void main() {
       compilerOptions: _builtinIncludes(),
     ),
     functions: Functions.includeAll,
-    structs: Structs.includeAll,
+    structs: Structs(
+      include: Declarations.includeAll,
+      rename: (declaration) => declaration.originalName.replaceFirst('Bm', ''),
+    ),
   ).generate();
 
   final types = packageRoot

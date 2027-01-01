@@ -29,11 +29,11 @@ String levelLabel(Level l) {
 }
 
 LogLevel libLevel(Level l) {
-  if (l >= Level.SEVERE) return LogLevel.Error;
-  if (l >= Level.WARNING) return LogLevel.Warn;
-  if (l >= Level.INFO) return LogLevel.Info;
-  if (l >= Level.FINE) return LogLevel.Debug;
-  return LogLevel.Trace;
+  if (l >= Level.SEVERE) return LogLevel.error;
+  if (l >= Level.WARNING) return LogLevel.warn;
+  if (l >= Level.INFO) return LogLevel.info;
+  if (l >= Level.FINE) return LogLevel.debug;
+  return LogLevel.trace;
 }
 
 void setupLogging({int capacity = LogStore.maxEntries}) {
@@ -77,9 +77,16 @@ void startLogDrain() {
       developer.log(
         r.message,
         name: r.target,
-        level: _engineLevelValue(r.level),
+        level: _engineLevel(r.level).value,
       );
-      batch.add(LogEntry(DateTime.now(), r.level.name, r.target, r.message));
+      batch.add(
+        LogEntry(
+          DateTime.now(),
+          levelLabel(_engineLevel(r.level)),
+          r.target,
+          r.message,
+        ),
+      );
     }
     if (drain.dropped > 0) {
       final msg = '${drain.dropped} lib log records dropped (ring overflow)';
@@ -90,10 +97,10 @@ void startLogDrain() {
   });
 }
 
-int _engineLevelValue(LogLevel level) => switch (level) {
-  LogLevel.Error => Level.SEVERE.value,
-  LogLevel.Warn => Level.WARNING.value,
-  LogLevel.Info => Level.INFO.value,
-  LogLevel.Debug => Level.FINE.value,
-  LogLevel.Trace => Level.FINEST.value,
+Level _engineLevel(LogLevel level) => switch (level) {
+  LogLevel.error => Level.SEVERE,
+  LogLevel.warn => Level.WARNING,
+  LogLevel.info => Level.INFO,
+  LogLevel.debug => Level.FINE,
+  LogLevel.trace => Level.FINEST,
 };

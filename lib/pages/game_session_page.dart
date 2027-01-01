@@ -143,9 +143,9 @@ class _GameSessionPageState extends State<GameSessionPage>
 
   void _applyOrientationForMode() {
     final mode = _controlConfig?.mode;
-    if (mode == ControlMode.Text ||
-        mode == ControlMode.Nav ||
-        mode == ControlMode.Wait) {
+    if (mode == ControlMode.text ||
+        mode == ControlMode.nav ||
+        mode == ControlMode.wait) {
       _applyOrientation(ControlOrientation.portrait);
     } else {
       _applyOrientation(_effectiveOrientation(_currentScheme));
@@ -346,8 +346,8 @@ class _GameSessionPageState extends State<GameSessionPage>
 
     final mode = _controlConfig?.mode;
     final sliderLandscape =
-        mode != ControlMode.Nav &&
-        mode != ControlMode.Wait &&
+        mode != ControlMode.nav &&
+        mode != ControlMode.wait &&
         _effectiveOrientation(_currentScheme) == ControlOrientation.landscape;
 
     return Scaffold(
@@ -367,7 +367,7 @@ class _GameSessionPageState extends State<GameSessionPage>
                 forceRotate: _whitelisted,
               ),
             ),
-            if (_controlConfig?.mode == ControlMode.Text)
+            if (_controlConfig?.mode == ControlMode.text)
               Positioned.fill(
                 child: KeyboardOverlay(
                   key: ValueKey(_controlConfig!.startString),
@@ -375,11 +375,11 @@ class _GameSessionPageState extends State<GameSessionPage>
                   onKey: widget.client.sendKeyString,
                 ),
               ),
-            if (_controlConfig?.mode == ControlMode.Nav)
+            if (_controlConfig?.mode == ControlMode.nav)
               Positioned.fill(
                 child: NavOverlay(onNav: widget.client.sendNavigation),
               ),
-            if (_controlConfig?.mode == ControlMode.Wait)
+            if (_controlConfig?.mode == ControlMode.wait)
               const Positioned.fill(child: WaitOverlay()),
             Positioned(
               top: sliderLandscape ? 12 : 56,

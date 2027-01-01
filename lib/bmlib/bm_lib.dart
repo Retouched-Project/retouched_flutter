@@ -19,7 +19,7 @@ class BmLib {
   static final BmLib instance = BmLib._();
 
   /// The engine for this device. The device's type decides what the engine
-  /// does, so a device whose type is [DeviceType.Any] is refused.
+  /// does, so a device whose type is [DeviceType.any] is refused.
   ffi.Pointer<Engine> createEngine(DeviceCore device) {
     ffi.Pointer<Engine> engine = ffi.nullptr;
     _callIn(mp.serialize(device.toMap()), (ptr, len) {
@@ -35,7 +35,7 @@ class BmLib {
       BmSchemeAssembler._(this, _made(bm.bm_scheme_assembler_new()));
 
   /// Tracks the version exchange for one connection. A controller waits for
-  /// the other side and answers, so [LinkRole.Responder] should be used.
+  /// the other side and answers, so [LinkRole.responder] should be used.
   BmHandshaker createHandshaker(LinkRole role) =>
       BmHandshaker._(this, _made(bm.bm_handshaker_new(role.value)));
 
@@ -173,7 +173,7 @@ class BmLib {
 
   Uint8List handshakeBytes() {
     final out = calloc<ffi.Uint8>(12);
-    bm.bm_engine_handshake(out, 12);
+    bm.bm_handshake(out, 12);
     final bytes = Uint8List.fromList(out.asTypedList(12));
     calloc.free(out);
     return bytes;
@@ -307,7 +307,7 @@ class BmHandshaker {
 
 class BmPolicySniffer {
   final BmLib _lib;
-  ffi.Pointer<bm.Sniffer> _ptr;
+  ffi.Pointer<bm.PolicySniffer> _ptr;
 
   BmPolicySniffer._(this._lib, this._ptr);
 

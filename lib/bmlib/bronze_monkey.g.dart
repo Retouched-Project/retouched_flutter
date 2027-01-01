@@ -20,7 +20,7 @@ import 'dart:ffi' as ffi;
     ffi.UintPtr,
   )
 >()
-external int bm_handshake_bytes(
+external int bm_handshake_with_version(
   int cur_major,
   int cur_minor,
   int cur_build,
@@ -32,21 +32,21 @@ external int bm_handshake_bytes(
 );
 
 @ffi.Native<ffi.UintPtr Function()>()
-external int bm_registry_count();
+external int bm_class_count();
 
 @ffi.Native<ffi.Bool Function(ffi.Uint32)>()
-external bool bm_registry_has(int id);
+external bool bm_class_has(int id);
 
 @ffi.Native<ffi.UintPtr Function(ffi.Pointer<ffi.Uint32>, ffi.UintPtr)>()
-external int bm_registry_ids(ffi.Pointer<ffi.Uint32> out, int out_len);
+external int bm_class_ids(ffi.Pointer<ffi.Uint32> out, int out_len);
 
 @ffi.Native<ffi.UintPtr Function(ffi.Uint32)>()
-external int bm_registry_name_len(int id);
+external int bm_class_name_len(int id);
 
 @ffi.Native<
   ffi.UintPtr Function(ffi.Uint32, ffi.Pointer<ffi.Char>, ffi.UintPtr)
 >()
-external int bm_registry_name(int id, ffi.Pointer<ffi.Char> out, int out_len);
+external int bm_class_name(int id, ffi.Pointer<ffi.Char> out, int out_len);
 
 @ffi.Native<ffi.Int32 Function()>()
 external int bm_last_error_code();
@@ -219,7 +219,7 @@ external bool bm_engine_register_button_handlers(
 external bool bm_engine_clear_button_handlers(ffi.Pointer<Engine> ptr_engine);
 
 @ffi.Native<ffi.Bool Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr)>()
-external bool bm_engine_handshake(ffi.Pointer<ffi.Uint8> out_ptr, int out_len);
+external bool bm_handshake(ffi.Pointer<ffi.Uint8> out_ptr, int out_len);
 
 @ffi.Native<
   ffi.Bool Function(
@@ -229,7 +229,7 @@ external bool bm_engine_handshake(ffi.Pointer<ffi.Uint8> out_ptr, int out_len);
     ffi.Pointer<ffi.UintPtr>,
   )
 >()
-external bool bm_controls_parse_xml(
+external bool bm_parse_control_scheme_xml(
   ffi.Pointer<ffi.Uint8> xml_ptr,
   int xml_len,
   ffi.Pointer<ffi.Pointer<ffi.Uint8>> out_ptr,
@@ -480,16 +480,16 @@ external bool bm_policy_response(
 
 /// Creates a sniffer that watches the head of one connection for a policy
 /// request, for transports that hand over bytes rather than let them be peeked.
-@ffi.Native<ffi.Pointer<Sniffer> Function()>()
-external ffi.Pointer<Sniffer> bm_policy_sniffer_new();
+@ffi.Native<ffi.Pointer<PolicySniffer> Function()>()
+external ffi.Pointer<PolicySniffer> bm_policy_sniffer_new();
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<Sniffer>)>()
-external void bm_policy_sniffer_free(ffi.Pointer<Sniffer> ptr);
+@ffi.Native<ffi.Void Function(ffi.Pointer<PolicySniffer>)>()
+external void bm_policy_sniffer_free(ffi.Pointer<PolicySniffer> ptr);
 
 /// Offers the next bytes off the wire, writing back a msgpack encoded Sniff.
 @ffi.Native<
   ffi.Bool Function(
-    ffi.Pointer<Sniffer>,
+    ffi.Pointer<PolicySniffer>,
     ffi.Pointer<ffi.Uint8>,
     ffi.UintPtr,
     ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
@@ -497,7 +497,7 @@ external void bm_policy_sniffer_free(ffi.Pointer<Sniffer> ptr);
   )
 >()
 external bool bm_policy_sniffer_feed(
-  ffi.Pointer<Sniffer> ptr,
+  ffi.Pointer<PolicySniffer> ptr,
   ffi.Pointer<ffi.Uint8> data_ptr,
   int data_len,
   ffi.Pointer<ffi.Pointer<ffi.Uint8>> out_ptr,
@@ -505,16 +505,16 @@ external bool bm_policy_sniffer_feed(
 );
 
 /// Whether the answer is still open. Once it is not, bytes can go straight on.
-@ffi.Native<ffi.Bool Function(ffi.Pointer<Sniffer>)>()
-external bool bm_policy_sniffer_is_watching(ffi.Pointer<Sniffer> ptr);
+@ffi.Native<ffi.Bool Function(ffi.Pointer<PolicySniffer>)>()
+external bool bm_policy_sniffer_is_watching(ffi.Pointer<PolicySniffer> ptr);
 
 /// Whether the connection that just dropped was one we hung up on after
 /// answering. Watches again either way.
-@ffi.Native<ffi.Bool Function(ffi.Pointer<Sniffer>)>()
-external bool bm_policy_sniffer_hung_up(ffi.Pointer<Sniffer> ptr);
+@ffi.Native<ffi.Bool Function(ffi.Pointer<PolicySniffer>)>()
+external bool bm_policy_sniffer_hung_up(ffi.Pointer<PolicySniffer> ptr);
 
-@ffi.Native<ffi.Void Function(ffi.Pointer<Sniffer>)>()
-external void bm_policy_sniffer_reset(ffi.Pointer<Sniffer> ptr);
+@ffi.Native<ffi.Void Function(ffi.Pointer<PolicySniffer>)>()
+external void bm_policy_sniffer_reset(ffi.Pointer<PolicySniffer> ptr);
 
 final class Engine extends ffi.Opaque {}
 
@@ -522,6 +522,6 @@ final class Framer extends ffi.Opaque {}
 
 final class Handshaker extends ffi.Opaque {}
 
-final class SchemeAssembler extends ffi.Opaque {}
+final class PolicySniffer extends ffi.Opaque {}
 
-final class Sniffer extends ffi.Opaque {}
+final class SchemeAssembler extends ffi.Opaque {}

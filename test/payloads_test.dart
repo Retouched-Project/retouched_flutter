@@ -62,14 +62,14 @@ void main() {
       const DeviceCore(
         deviceId: 'pad',
         deviceName: 'Pad',
-        deviceType: DeviceType.Palm,
+        deviceType: DeviceType.palm,
       ),
     );
     // Most samples make no sense as a request, so being refused is fine.
     const notUnderstood = [
-      ErrorCode.InvalidArgument,
-      ErrorCode.InvalidPayload,
-      ErrorCode.Panicked,
+      ErrorCode.invalidArgument,
+      ErrorCode.invalidPayload,
+      ErrorCode.panicked,
     ];
     for (final sample in payloads['Command'] as List) {
       try {

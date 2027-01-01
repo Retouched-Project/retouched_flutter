@@ -55,7 +55,7 @@ extension GameClientConnection on GameClient {
           device: DeviceCore(
             deviceId: serverDeviceId,
             deviceName: serverDeviceName,
-            deviceType: DeviceType.Server,
+            deviceType: DeviceType.server,
             address: BMAddress(
               address: server.ip,
               unreliablePort: 0,
@@ -296,7 +296,7 @@ extension GameClientConnection on GameClient {
         ),
       );
     } on BmError catch (e) {
-      if (e.code != ErrorCode.Panicked) rethrow;
+      if (e.code != ErrorCode.panicked) rethrow;
       _abandonEngine(e);
     }
   }
@@ -319,7 +319,7 @@ extension GameClientConnection on GameClient {
     if (reply != null && socket != null) {
       socket.add(_lib.frame(reply));
     }
-    if (outcome.check != VersionCheck.Compatible) {
+    if (outcome.check != VersionCheck.compatible) {
       _log.severe('$who version is not compatible: ${outcome.check}');
     }
   }
